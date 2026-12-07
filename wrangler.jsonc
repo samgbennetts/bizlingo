@@ -19,6 +19,13 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Live class quiz: one Durable Object per game room
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }]
+  },
+  "exports": {
+    "LiveRoom": { "type": "durable-object", "storage": "sqlite" }
+  },
   "vars": {
     // Set to "entra" once the Microsoft app registration and secrets are in place
     "AUTH_MODE": "off",

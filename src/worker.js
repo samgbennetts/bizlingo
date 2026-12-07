@@ -3,6 +3,8 @@
 // by setting AUTH_MODE = "entra" plus the ENTRA_* secrets. Until then the app runs
 // in offline mode and stores progress only in each browser.
 
+export { LiveRoom } from './live.js';
+
 const SESSION_COOKIE = 'bz_session';
 const STATE_COOKIE = 'bz_state';
 const SESSION_DAYS = 30;
@@ -202,6 +204,12 @@ async function handleApi(request, env, url) {
   if (m !== 'GET' && !sameOrigin(request, url)) return bad('Forbidden', 403);
 
   if (p === '/api/health') return json({ ok: true, auth: !!authEnabled(env) });
+  if (p === '/api/live/new' && m === 'POST') return liveNew(env, await readJson(request));
+  if (p === '/api/live/ws' && m === 'GET') {
+    const code = url.searchParams.get('code') || '';
+    if (!/^\d{6}$/.test(code)) return bad('Enter the 6-digit game code.');
+    return env.LIVE.getByName('room-' + code).fetch(request);
+  }
 
   const user = authEnabled(env) ? await currentUser(request, env) : null;
 
@@ -391,4 +399,31 @@ async function setRole(env, actor, id, body) {
   ]);
   console.log(JSON.stringify({ msg: 'role change', actor: actor.id, target: id, role }));
   return json({ ok: true, role });
+}
+
+/* ---------------- Live class quiz ---------------- */
+
+async function liveNew(env, body) {
+  const seconds = Number(body && body.seconds);
+  const qs = body && Array.isArray(body.questions) ? body.questions : null;
+  if (!qs || qs.length < 3 || qs.length > 40 || ![10, 20, 30, 45].includes(seconds)) return bad('Invalid game settings.');
+  const questions = [];
+  for (const q of qs) {
+    const o = Array.isArray(q.o) ? q.o.map(x => String(x).slice(0, 200)) : [];
+    const a = Number(q.a);
+    if (o.length < 2 || o.length > 4 || !Number.isInteger(a) || a < 0 || a >= o.length) return bad('Invalid question.');
+    questions.push({ p: String(q.p || '').slice(0, 400), o, a, note: String(q.note || '').slice(0, 300) });
+  }
+  const hostKey = randomToken(24);
+  for (let i = 0; i < 6; i++) {
+    const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    const r = await env.LIVE.getByName('room-' + code).fetch('https://live/init', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hostKey, seconds, questions }),
+    });
+    if (r.status === 200) {
+      console.log(JSON.stringify({ msg: 'live game created', code, questions: questions.length }));
+      return json({ code, hostKey });
+    }
+  }
+  return bad('Could not create a game. Please try again.', 503);
 }

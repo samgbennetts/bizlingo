@@ -35,7 +35,7 @@ async function gameDone(again,extra){
   <div class="tiles"><div class="tile"><small>XP earned</small><b>+${G.right*2}</b></div><div class="tile"><small>Accuracy</small><b>${acc}%</b></div><div class="tile"><small>Streak</small><b>${S.streak}</b></div></div>
   <button class="btn" id="gAgain">Play again</button><button class="btn" id="gHome">Back to home</button></div>`;
   $('gAgain').onclick=again;$('gHome').onclick=goHome;if(acc>=60)starfall(lvl?28:12);}
-$('gBack').onclick=()=>{clearInterval(tick);G=null;goHome()};
+$('gBack').onclick=()=>{clearInterval(tick);if(typeof liveClose==='function')liveClose();G=null;goHome()};
 
 /* ---------- Sort it ---------- */
 function startSort(){const sets=scopeOf(SORTS);const set=pick(sets);openGame('sort','Sort it');

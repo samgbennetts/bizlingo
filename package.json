@@ -7,7 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "migrate": "wrangler d1 migrations apply DB --remote",
-    "test": "node test/run.mjs"
+    "test": "node test/run.mjs && node test/live.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.148.0"
