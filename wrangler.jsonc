@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bizlingo",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Only API and sign-in routes run the Worker; everything else is served as a static file
+    "run_worker_first": ["/api/*", "/auth/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bizlingo",
+      // Created in the dashboard with the EU jurisdiction
+      "database_id": "42de057d-1240-4dee-b5ed-5227a592d161",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Set to "entra" once the Microsoft app registration and secrets are in place
+    "AUTH_MODE": "off",
+    "ALLOWED_DOMAIN": "gsedu.sk",
+    "ADMIN_EMAIL": "bennetts@gsedu.sk"
+  },
+  // Secrets (set in the dashboard, never in this file):
+  // ENTRA_TENANT_ID, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true }
+  }
+}

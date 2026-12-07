@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bizlingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful, encouraging, game-like — a school's own revision coach
+   IDEA: a pocket language course, chunky tappable tiles, one question at a time
+   PICTURE: the working lesson itself; home shows the Galileo crest, unit path and mode tiles
+   COLOUR and TYPE: Galileo maroon dominant, logo gold as accent, green/red only for right/wrong; Nunito 800
+   LAYOUT: single centred column up to 640px, sticky top bar, bottom feedback sheet */
+:root{color-scheme:light dark;--bg:light-dark(#fbf6f4,#170d10);--card:light-dark(#fff,#24161a);--ink:light-dark(#2a171b,#f7ecec);--mut:light-dark(#7d6266,#b8a0a4);--line:light-dark(#eadbd7,#3b272c);--m:light-dark(#7b1e2e,#c9485c);--md:light-dark(#55121f,#8a2536);--mt:light-dark(#f6e4e6,#3a1c23);--gold:#e9a23b;--ok:light-dark(#3f8f00,#7fd13b);--okb:light-dark(#dff7c8,#1d3313);--bad:light-dark(#c62838,#ff7b86);--badb:light-dark(#ffe1e3,#43191e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.45 Nunito,ui-rounded,"Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.btn{display:block;width:100%;min-height:52px;border-radius:16px;background:var(--m);color:#fff;font-weight:900;font-size:17px;letter-spacing:.02em;box-shadow:0 5px 0 var(--md);transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--md)}.btn[disabled]{background:var(--line);color:var(--mut);box-shadow:0 5px 0 var(--line);cursor:default}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--m);color:#fff;box-shadow:0 3px 0 var(--md)}
+.top .wrap{display:flex;align-items:center;gap:10px;height:60px}
+.badge{width:40px;height:40px;border-radius:12px;background:#fff;padding:3px;flex:none}.badge img{width:100%;height:100%;border-radius:9px;display:block}
+.brand{font-size:24px;font-weight:900;letter-spacing:-.01em;margin-right:auto}
+.stat{display:flex;align-items:center;gap:4px;font-weight:900;font-size:16px;white-space:nowrap}.stat svg{width:22px;height:22px}
+.snd{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.14)}.snd svg{width:20px;height:20px}
+</style>
+<header class="top"><div class="wrap">
+  <div class="badge"><img src="__GLOBE__" alt="Galileo School globe"></div>
+  <div class="brand">Bizlingo</div>
+  <div class="stat" title="Day streak"><svg viewBox="0 0 24 24"><path fill="#e9a23b" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-7 1-9.5z"/><path fill="#ffd36b" d="M12 12c.6 1.6 2.4 2.5 2.4 4.4a2.4 2.4 0 0 1-4.8 0c0-1.3.8-2 1.4-2.6.2 1 .6 1.4 1 1.4-.4-1.2-.3-2.3 0-3.2z"/></svg><span id="streak">0</span></div>
+  <div class="stat" title="Total XP"><svg viewBox="0 0 24 24"><path fill="#ffd36b" d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><span id="xp">0</span></div>
+  <button class="snd" id="snd" aria-label="Toggle sound"></button>
+</div></header>
+
+<style>
+.hero{margin:18px 0 8px;border-radius:22px;overflow:hidden;background:#a2362a;box-shadow:0 5px 0 var(--md)}
+.hero img{display:block;width:100%;max-width:420px;margin:0 auto}
+.hero p{margin:0;padding:10px 16px 14px;text-align:center;color:#fff;font-size:15px;background:rgba(0,0,0,.14)}
+h2{font-size:15px;font-weight:900;color:var(--mut);margin:22px 0 10px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg button,.unit{border:2px solid var(--line);background:var(--card);border-radius:14px;box-shadow:0 4px 0 var(--line);min-height:48px;font-weight:800}
+.seg button[aria-pressed=true],.unit[aria-pressed=true]{border-color:var(--m);background:var(--mt);color:var(--m);box-shadow:0 4px 0 var(--m)}
+.units{display:grid;gap:10px}
+.unit{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px;text-align:left}
+.num{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--m);color:#fff;font-weight:900;font-size:18px}
+.unit b{display:block;font-weight:900;line-height:1.2}.unit small{color:var(--mut);font-size:13px}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--gold);border-radius:9px}
+.pct{font-size:13px;color:var(--mut);white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mode{border:2px solid var(--line);background:var(--card);border-radius:18px;box-shadow:0 5px 0 var(--line);padding:14px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.mode:active{transform:translateY(3px);box-shadow:0 2px 0 var(--line)}.mode[disabled]{opacity:.45;cursor:default}
+.mode .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--mt);color:var(--m)}.mode .ic svg{width:28px;height:28px}
+.mode b{font-size:17px;font-weight:900;line-height:1.2}.mode span{font-size:14px;color:var(--mut);font-weight:700}
+.mode.wide{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0}
+.empty{background:var(--mt);color:var(--m);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:15px}
+.foot{color:var(--mut);font-size:13px;text-align:center;margin:28px 0 36px;font-weight:600}
+@media(max-width:420px){.modes{grid-template-columns:minmax(0,1fr)}.mode{min-height:0;flex-direction:row;align-items:center}.top .stat:nth-of-type(1){display:none}}
+</style>
+<style>
+.pick{padding-bottom:36px}.pick h1{font-size:clamp(28px,7vw,40px);font-weight:900;line-height:1.08;margin:22px 0 6px;text-wrap:balance}.pick>p{margin:0 0 18px;color:var(--mut)}
+.picks{display:grid;gap:14px}
+.pickc{display:block;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:20px;box-shadow:0 6px 0 var(--line);padding:16px 18px}
+.pickc:hover{border-color:var(--m);box-shadow:0 6px 0 var(--m)}.pickc:active{transform:translateY(4px);box-shadow:0 2px 0 var(--m)}
+.pl{display:inline-block;background:var(--m);color:#fff;font-weight:900;font-size:13px;border-radius:9px;padding:3px 10px;margin-bottom:8px}
+.pickc b{display:block;font-size:22px;font-weight:900;line-height:1.15;color:var(--m)}.pickc small{display:block;color:var(--mut);font-size:14px;margin-top:4px}
+.crow{display:flex;align-items:center;gap:10px;margin:16px 0 0}.crow b{font-size:20px;font-weight:900;line-height:1.15;flex:1}
+.swap{border:2px solid var(--line);background:var(--card);border-radius:12px;box-shadow:0 3px 0 var(--line);padding:8px 12px;font-size:14px;font-weight:900;color:var(--m);white-space:nowrap;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:2px solid var(--line);background:var(--card);border-radius:12px;box-shadow:0 3px 0 var(--line);padding:8px 12px;font-size:14px;font-weight:800;min-height:44px;text-align:left}
+.chips button[aria-pressed=true]{border-color:var(--m);background:var(--mt);color:var(--m);box-shadow:0 3px 0 var(--m)}
+</style>
+<style>
+.acct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:14px;color:var(--mut)}.acct b{color:var(--ink)}.acct button{color:var(--m);font-weight:900;min-height:44px;padding:0 4px}
+.role{font-style:normal;font-size:12px;font-weight:900;background:var(--mt);color:var(--m);border-radius:8px;padding:2px 7px;text-transform:capitalize}
+.gate{text-align:center;padding-top:24px;padding-bottom:40px}.gate .gal{width:130px;margin:0 auto}.gate .bubble{margin:10px auto 18px;max-width:380px}.gate .bubble::before{left:50%;top:-9px;bottom:auto;margin-left:-7px;transform:rotate(135deg)}
+.gate h1{font-size:clamp(26px,7vw,36px);font-weight:900;line-height:1.1;margin:0 0 8px}.gate p{color:var(--mut);margin:0 auto 18px;max-width:420px}
+.msbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}.msbtn svg{width:22px;height:22px;flex:none}
+.err{color:var(--bad);font-weight:800;min-height:1.4em;margin:8px 0}
+.gate form{max-width:380px;margin:0 auto;text-align:left}.gate label{font-weight:900;font-size:15px}
+.note{color:var(--mut);font-size:14px;margin:0 0 14px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px}.tabs button{border:2px solid var(--line);background:var(--card);border-radius:12px;box-shadow:0 3px 0 var(--line);min-height:44px;font-size:14px;font-weight:900;padding:4px}
+.tabs button[aria-pressed=true]{border-color:var(--m);background:var(--mt);color:var(--m);box-shadow:0 3px 0 var(--m)}
+.lgrow{display:flex;align-items:center;gap:12px;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.lgrow.me{border-color:var(--m);background:var(--mt)}.lgrow b{flex:1;font-weight:900}.lgrow .val{font-weight:900;color:var(--m);white-space:nowrap}
+.rk{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:var(--line);flex:none}
+.rk[data-r="1"]{background:#e9a23b;color:#3a2200}.rk[data-r="2"]{background:#c9ced6;color:#2a2f36}.rk[data-r="3"]{background:#d08a55;color:#2e1505}
+.lgload{color:var(--mut);text-align:center}.hideme{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut);margin:14px 0 30px;min-height:44px}.hideme input{width:22px;height:22px;accent-color:var(--m)}
+.tprow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:14px;box-shadow:0 3px 0 var(--line);padding:10px 14px;margin-bottom:8px}
+.tprow small{display:block;color:var(--mut);font-size:13px;overflow-wrap:anywhere;font-weight:700}.tpn{text-align:right}.tpn b{font-size:17px;color:var(--m)}.tpn small{font-size:11px;white-space:nowrap}
+.tphead b{font-size:22px;font-weight:900}.tphead small{display:block;color:var(--mut);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.dbars{display:flex;align-items:flex-end;gap:3px;height:90px;border-bottom:2px solid var(--line)}.dbars span{flex:1;height:100%;display:flex;align-items:flex-end}.dbars i{display:block;width:100%;background:var(--gold);border-radius:4px 4px 0 0}
+.ubar{margin-bottom:12px}.ubar span:first-child{font-weight:800;font-size:15px}.ubar small{color:var(--mut);font-size:13px}
+.tpform{display:flex;gap:8px}.tpform .search{margin:0;flex:1;width:auto}.tpform .swap{flex:none}
+@media(max-width:420px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.tprow{grid-template-columns:minmax(0,1fr) auto}.tprow .tpn:last-child{display:none}}
+</style>
+<main id="signin" class="wrap gate hide">
+  <div class="gal"><img src="__GAL__" alt="Galileo"></div>
+  <div class="bubble">Buongiorno! Sign in and your progress will follow you on any device.</div>
+  <h1>Welcome to Bizlingo</h1><p>Use your Galileo School Microsoft account (@gsedu.sk).</p>
+  <p class="err hide" id="signErr" role="alert"></p>
+  <a class="btn msbtn" href="/auth/login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f25022" d="M2 2h9.5v9.5H2z"/><path fill="#7fba00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00a4ef" d="M2 12.5h9.5V22H2z"/><path fill="#ffb900" d="M12.5 12.5H22V22h-9.5z"/></svg>Sign in with school account</a>
+</main>
+<main id="uname" class="wrap gate hide">
+  <div class="gal"><img src="__GAL__" alt="Galileo"></div>
+  <div class="bubble">Every explorer needs a name! This is what classmates will see on the league tables.</div>
+  <h1>Choose your username</h1><p>3 to 20 letters, numbers, dots, dashes or underscores. Please don't use your full real name.</p>
+  <form id="unForm"><label for="unInput">Username</label><input class="search" id="unInput" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="err" id="unErr" role="alert"></p><button class="btn" id="unBtn">Save and start</button></form>
+</main>
+<main id="league" class="wrap wl hide">
+  <div class="lt"><button class="x" id="lgBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1>League tables</h1></div>
+  <div class="tabs" id="lgTabs"></div>
+  <div id="lgList"></div>
+  <label class="hideme hide" id="lgHide"><input type="checkbox" id="lgHideBox"> Hide me from the league tables</label>
+</main>
+<main id="teach" class="wrap wl hide">
+  <div class="lt"><button class="x" id="tpBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Teacher panel</h1></div>
+  <div id="tpListWrap"><input class="search" id="tpQ" type="search" placeholder="Search email or username" autocomplete="off"><p class="note" id="tpCount"></p><div id="tpList"></div></div>
+  <div id="tpDetail" class="hide"></div>
+</main>
+<main id="pick" class="wrap pick hide">
+  <div class="hero"><img src="__LOGO__" alt="Galileo School — Súkromné bilingválne gymnázium"></div>
+  <h1>What are you studying?</h1><p>Choose your course. You can switch at any time.</p>
+  <div class="picks" id="picks"></div>
+</main>
+<main id="home" class="wrap hide">
+  <div class="hero"><img src="__LOGO__" alt="Galileo School — Súkromné bilingválne gymnázium"><p id="heroP"></p></div>
+  <div class="acct hide" id="acct"></div>
+  <div class="crow"><b id="course"></b><button class="swap" id="swap">Change course</button></div>
+  <div class="homegal"><div class="gal"><img src="__GAL__" alt="Galileo"></div><div class="bubble" id="hbubble"></div></div>
+  <div class="plc" id="plc"></div>
+  <div id="kindWrap"><h2>Vocabulary</h2>
+  <div class="seg" id="kinds"></div></div>
+  <h2 id="unitH">Unit</h2>
+  <div class="units" id="units"></div>
+  <div id="topicWrap" class="hide"><h2>Topic</h2><div class="chips" id="topics"></div></div>
+  <h2>Practise</h2>
+  <div class="modes" id="modes"></div>
+  <div id="emptyMsg" class="empty hide">Unit 3 has no general vocabulary in the book. Choose subject vocabulary, or another unit.</div>
+  <p class="foot" id="foot"></p>
+</main>
+
+<style>
+.lesson{min-height:calc(100vh - 60px);display:flex;flex-direction:column}
+.lt{display:flex;align-items:center;gap:12px;padding:16px 0 6px}
+.x{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mut);flex:none}.x svg{width:24px;height:24px}
+.prog{flex:1;height:16px;border-radius:9px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--m);border-radius:9px;transition:width .3s}
+.timer{font-weight:900;font-size:18px;color:var(--m);white-space:nowrap;min-width:52px;text-align:right}
+.qk{font-size:14px;color:var(--mut);font-weight:900;margin:18px 0 6px}
+.qt{font-size:clamp(22px,5.5vw,28px);font-weight:900;line-height:1.25;margin:0 0 20px;text-wrap:balance}
+.qt.def{font-size:clamp(19px,4.6vw,23px);font-weight:800}
+.qt .gap{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--m);color:var(--m)}
+.opts{display:grid;gap:10px}
+.opt{border:2px solid var(--line);background:var(--card);border-radius:16px;box-shadow:0 4px 0 var(--line);min-height:56px;padding:12px 16px;text-align:left;font-weight:800;font-size:17px;line-height:1.3}
+.opt.small{font-size:15px;font-weight:700}
+.opt.sel{border-color:var(--m);background:var(--mt);box-shadow:0 4px 0 var(--m)}
+.opt.ok{border-color:var(--ok);background:var(--okb);color:var(--ok);box-shadow:0 4px 0 var(--ok)}
+.opt.no{border-color:var(--bad);background:var(--badb);color:var(--bad);box-shadow:0 4px 0 var(--bad);animation:shake .3s}
+.opt.done{opacity:.35;pointer-events:none;box-shadow:none}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pairs .col{display:grid;gap:10px;align-content:start}
+.pairs .opt{font-size:15px;min-height:64px;text-align:center;display:grid;place-items:center}
+.lspace{flex:1;min-height:24px}
+.lb{padding:16px 0 24px}
+.sheet{position:sticky;bottom:0;margin:0 -16px;padding:16px 16px 22px;background:var(--card);border-top:2px solid var(--line)}
+.sheet.okS{background:var(--okb);border-color:transparent}.sheet.noS{background:var(--badb);border-color:transparent}
+.sheet h3{margin:0 0 4px;font-size:22px;font-weight:900}.okS h3{color:var(--ok)}.noS h3{color:var(--bad)}
+.sheet p{margin:0 0 12px;font-size:15px;font-weight:700}
+.okS .btn{background:var(--ok);box-shadow:0 5px 0 light-dark(#2d6600,#4e8f1d)}.noS .btn{background:var(--bad);box-shadow:0 5px 0 light-dark(#8e1622,#b9414b)}
+.combo{color:var(--gold);font-weight:900;font-size:15px;min-height:22px}
+.flash{animation:pop .25s}@keyframes pop{50%{transform:scale(1.04)}}
+</style>
+<style>
+.lives{display:flex;gap:1px;flex:none}.lives svg{width:24px;height:24px;display:block}
+.lives .lost{animation:lose .7s forwards}
+@keyframes lose{30%{transform:scale(1.5) rotate(20deg)}100%{transform:translateY(10px) rotate(90deg) scale(.7);opacity:.25;filter:grayscale(1)}}
+.galrow{display:flex;align-items:flex-end;gap:8px;margin:10px 0 4px;min-height:86px}
+.gal{width:78px;flex:none;transform-origin:50% 100%;animation:bob 3s ease-in-out infinite}
+.gal img{width:100%;display:block}
+.gal.happy{animation:hop .6s}.gal.sad{animation:tilt .7s}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes hop{30%{transform:translateY(-16px) rotate(-4deg)}60%{transform:translateY(0) scaleY(.94)}}
+@keyframes tilt{25%{transform:rotate(-7deg)}60%{transform:rotate(5deg)}}
+.bubble{position:relative;flex:1;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 14px;font-size:15px;font-weight:800;margin-bottom:22px;animation:pop .3s}
+.bubble::before{content:"";position:absolute;left:-9px;bottom:14px;width:14px;height:14px;background:var(--card);border-left:2px solid var(--line);border-bottom:2px solid var(--line);transform:rotate(45deg)}
+.hint{flex:none;align-self:flex-start;margin-top:4px;display:flex;align-items:center;gap:5px;border:2px solid var(--gold);color:light-dark(#9a5d00,#ffd36b);background:var(--card);border-radius:12px;box-shadow:0 3px 0 var(--gold);padding:6px 10px;font-size:14px;font-weight:900;min-height:44px}
+.hint svg{width:20px;height:20px}.hint[disabled]{opacity:.35;box-shadow:none;cursor:default}
+.opts.six{grid-template-columns:repeat(2,minmax(0,1fr))}.opts.six .opt{font-size:16px;text-align:center;display:grid;place-items:center}
+.opt.gone{opacity:.2;pointer-events:none;box-shadow:none;transform:scale(.97);transition:.3s}
+.opt.hinted{animation:glow 1.6s}
+@keyframes glow{0%,100%{box-shadow:0 4px 0 var(--line)}30%,70%{border-color:var(--gold);box-shadow:0 0 0 4px var(--gold)}}
+.spark{position:fixed;width:18px;height:18px;pointer-events:none;z-index:50;animation:spark .7s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) rotate(180deg) scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){.spark{display:none}}
+@media(max-width:380px){.gal{width:64px}.lives svg{width:19px;height:19px}.hint span{display:none}}
+</style>
+<main id="lesson" class="wrap lesson hide">
+  <div class="lt"><button class="x" id="quit" aria-label="Quit lesson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="prog"><i id="pbar"></i></div><div class="lives" id="lives" aria-label="Stars left"></div><div class="timer hide" id="timer"></div></div>
+  <div class="galrow"><div class="gal" id="gal"><img src="__GAL__" alt="Galileo"></div><div class="bubble" id="bubble" aria-live="polite"></div><button class="hint" id="hint" aria-label="Ask Galileo for a hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14l12-6 2 4-12 6zM15 8l4-2 2 4-4 2M9 17l-2 5M10 16l3 6"/></svg><span>Hint</span></button></div>
+  <div id="stage"></div>
+  <div class="lspace"></div>
+  <div id="bottom" class="lb"></div>
+</main>
+
+<style>
+.res{text-align:center;padding-top:28px}
+.res .big{font-size:clamp(34px,9vw,48px);font-weight:900;line-height:1.05;color:var(--m);margin:6px 0 8px;text-wrap:balance}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}
+.tile{border:2px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.tile small{display:block;background:var(--m);color:#fff;font-weight:900;font-size:13px;padding:5px}
+.tile b{display:block;font-size:24px;font-weight:900;padding:10px 4px}
+.review{text-align:left;margin:8px 0 22px}
+.rv{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.rv b{color:var(--m)}.rv i{display:block;font-style:normal;color:var(--mut);font-size:14px}
+.res .btn+.btn{margin-top:14px;background:var(--card);color:var(--m);border:2px solid var(--line);box-shadow:0 5px 0 var(--line)}
+</style>
+<style>
+.plc{display:flex;align-items:center;gap:14px;border:2px solid var(--line);background:var(--card);border-radius:18px;box-shadow:0 5px 0 var(--line);padding:12px 14px;margin-top:6px}
+.plc .pv{width:74px;height:74px;flex:none}.plc b{display:block;font-size:18px;font-weight:900}.plc small{color:var(--mut);font-size:13px}
+.psvg{width:100%;height:100%;overflow:visible}.psvg .orb{transform-origin:50px 50px;animation:orbit 6s linear infinite}.psvg .bands{animation:band 8s linear infinite}
+@keyframes orbit{to{transform:rotate(360deg)}}@keyframes band{from{transform:translateX(-40px)}to{transform:translateX(0)}}
+.homegal{display:flex;align-items:flex-end;gap:8px;margin-top:12px}.homegal .gal{width:70px}.homegal .bubble{margin-bottom:16px}
+.res .gal{width:110px;margin:0 auto}.res .bubble{margin:8px auto 0;max-width:360px;text-align:center}.res .bubble::before{left:50%;top:-9px;bottom:auto;margin-left:-7px;transform:rotate(135deg)}
+.lvl{margin:18px auto 0;max-width:360px;border:2px solid var(--gold);border-radius:20px;padding:14px;background:light-dark(#fff8e8,#2e2412);animation:pop .5s}
+.lvl .pv{width:120px;height:120px;margin:0 auto;animation:zoom 1s cubic-bezier(.2,1.6,.4,1)}.lvl b{display:block;font-size:22px;font-weight:900;color:var(--m)}
+@keyframes zoom{from{transform:scale(.2) rotate(-90deg);opacity:0}}
+.fall{position:fixed;top:-30px;width:22px;height:22px;pointer-events:none;z-index:40;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.fall{display:none}}
+</style>
+<main id="results" class="wrap res hide"></main>
+
+<style>
+.wl .lt h1{font-size:22px;font-weight:900;margin:0;flex:1}
+.search{width:100%;font:inherit;font-size:16px;font-weight:700;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin:6px 0 14px}
+.search:focus{outline:none;border-color:var(--m)}
+.wcard{border:2px solid var(--line);background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.wcard .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.wcard .h b{font-size:18px;font-weight:900;color:var(--m)}
+.wcard .sk{color:var(--ink);font-weight:800}.wcard .meta{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
+.wcard p{margin:6px 0 0;font-size:15px;font-weight:600}.wcard .ex{color:var(--mut);font-style:italic}
+</style>
+<main id="words" class="wrap wl hide">
+  <div class="lt"><button class="x" id="wback" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="wtitle">Word bank</h1></div>
+  <input class="search" id="q" type="search" placeholder="Search English or Slovak" autocomplete="off">
+  <div id="wlist"></div>
+</main>
+
+<script>
+{
+const RAW=__DATA__;
+const COURSE={I:{name:'IGCSE Business',full:'Pearson Edexcel International GCSE Business',unit:'Unit',units:["Business activity and influences on business","People in business","Business finance","Marketing","Business operations"],src:'Terms and definitions from the Pearson Edexcel International GCSE (9–1) Business Student Book.'},
+ A:{name:'International A level Business Studies',full:'A level Business',unit:'Theme',units:["Marketing and people","Managing business activities","Business decisions and strategy","Global business","Business communication"],src:'Themes 1–4: Pearson Edexcel AS/A Level Business key terms (v2.0). Business communication: vocabulary from Business English Communication: Advanced Skills (Marc Roche), with Bizlingo definitions.'}};
+const TOPICS={'1.1':'Meeting customer needs','1.2':'The market','1.3':'Marketing mix and strategy','1.4':'Managing people','1.5':'Entrepreneurs and leaders','2.1':'Raising finance','2.2':'Financial planning','2.3':'Managing finance','2.4':'Resource management','2.5':'External influences','3.1':'Business objectives and strategy','3.2':'Business growth','3.3':'Decision-making techniques','3.4':'Influences on business decisions','3.5':'Assessing competitiveness','3.6':'Managing change','4.1':'Globalisation','4.2':'Global markets and expansion','4.3':'Global marketing','4.4':'Global industries and companies',ab:'Abbreviations',jt:'Job titles and degrees',jg:'Jargon and plain English',pv:'Power verbs',lk:'Linking and usage',pp:'Persuasive phrases'};
+const W=RAW.map((r,i)=>({id:i,co:r[0],u:r[1],k:r[2],p:r[3],t:r[4],d:r[5],c:r[6],sk:r[7],a:r[8],s:r[9]}));
+const $=id=>document.getElementById(id);
+const capA=w=>w.s.startsWith('___')?w.a[0].toUpperCase()+w.a.slice(1):w.a;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let S={xp:0,streak:0,last:'',course:'',st:{},sound:true,m:{},best:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('bizlingo')||'{}'))}catch(e){}
+if(!S.st.I)S.st.I={kind:S.kind||'S',unit:S.unit||0,topic:''};if(!S.st.A)S.st.A={kind:'B',unit:0,topic:''};
+const C=()=>S.st[S.course||'I'];const CO=()=>COURSE[S.course||'I'];
+const save=()=>{try{localStorage.setItem('bizlingo',JSON.stringify(S))}catch(e){}};
+
+/* sound */
+let ac=null;
+function tone(ok){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;(ok?[660,880]:[220,180]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ok?'sine':'square';o.frequency.value=f;g.gain.setValueAtTime(ok?.15:.06,t+i*.09);g.gain.exponentialRampToValueAtTime(.001,t+i*.09+.18);o.connect(g).connect(ac.destination);o.start(t+i*.09);o.stop(t+i*.09+.2)})}catch(e){}}
+const sndIcon=()=>{$('snd').innerHTML=S.sound?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 9l6 6M22 9l-6 6"/></svg>'};
+$('snd').onclick=()=>{S.sound=!S.sound;save();sndIcon()};
+
+/* pools */
+const inKind=w=>w.co===S.course&&(S.course==='A'||C().kind==='B'||w.k===C().kind);
+const pool=()=>W.filter(w=>inKind(w)&&(!C().unit||w.u===C().unit)&&(!C().topic||w.p===C().topic));
+const mastered=w=>(S.m[w.id]||0)>=2;
+function distract(w,n,field){
+  const seen=new Set([w[field].toLowerCase(),w.t.toLowerCase()]);const out=[];
+  for(const src of [shuf(pool()),shuf(W.filter(x=>x.co===w.co&&x.u===w.u&&x.k===w.k)),shuf(W.filter(x=>x.co===w.co&&x.k===w.k)),shuf(W.filter(x=>x.co===w.co)),shuf(W)])
+    for(const x of src){if(out.length>=n)return out;const v=x[field].toLowerCase();if(seen.has(v)||seen.has(x.t.toLowerCase()))continue;seen.add(v);seen.add(x.t.toLowerCase());out.push(x)}
+  return out}
+
+/* home */
+const MODES=[
+ {id:'sk',name:'Slovak match',sub:'Tap the pairs: English and Slovak',ic:'<path d="M4 6h7v5H4zM13 13h7v5h-7zM11 8.5h3a2 2 0 0 1 2 2V13M13 15.5h-3a2 2 0 0 1-2-2V11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>'},
+ {id:'def',name:'Definitions',sub:'Match each term to its textbook definition',ic:'<path d="M5 4h10l4 4v12H5z M9 10h6M9 14h6M9 18h3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'},
+ {id:'sen',name:'In a sentence',sub:'Choose the term that completes the sentence',ic:'<path d="M3 7h18M3 12h6M15 12h6M3 17h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="9.5" y="10" width="5" height="4" rx="1" fill="currentColor"/>'},
+ {id:'qf',name:'Quick fire',sub:'60 seconds. How many can you get?',ic:'<circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9v4l2.5 2M10 3h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'},
+ {id:'wb',name:'Word bank',sub:'Browse every term with Slovak, definition and example',ic:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 2h13v-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',wide:true}];
+function renderHome(){
+  $('xp').textContent=S.xp;
+  $('streak').textContent=(S.last===today()||S.last===yday())?S.streak:0;
+  if(!S.course){show('pick');renderPick();return}
+  const c=C(),co=CO(),isA=S.course==='A';
+  $('course').textContent=co.name;$('heroP').textContent=isA?'A level Business key terms, one quick lesson at a time':'IGCSE Business vocabulary, one quick lesson at a time';
+  $('kindWrap').classList.toggle('hide',isA);$('unitH').textContent=isA?'Theme':'Unit';$('foot').textContent=co.src+' Progress is saved on this device only.';
+  $('kinds').innerHTML=[['S','Subject'],['G','General'],['B','Both']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${c.kind===k}">${l}</button>`).join('');
+  const rows=[[0,isA?'All themes':'All units','']].concat(co.units.map((n,i)=>[i+1,isA&&i===4?'':co.unit+' '+(i+1),n]));
+  $('units').innerHTML=rows.map(([u,l,n])=>{const ws=W.filter(w=>inKind(w)&&(!u||w.u===u));const m=ws.filter(mastered).length;const p=ws.length?Math.round(m/ws.length*100):0;
+    return `<button class="unit" data-u="${u}" aria-pressed="${c.unit===u}"><span class="num">${u?(isA&&u===5?'Aa':u):'★'}</span><span><b>${u?(l?esc(l)+': ':'')+esc(n):esc(l)}</b><small>${ws.length} terms · ${m} mastered</small><span class="bar"><i style="width:${p}%"></i></span></span><span class="pct">${ws.length?p+'%':'none'}</span></button>`}).join('');
+  const tps=isA&&c.unit?[...new Set(W.filter(w=>w.co==='A'&&w.u===c.unit).map(w=>w.p))]:[];
+  $('topicWrap').classList.toggle('hide',!tps.length);
+  $('topics').innerHTML=tps.length?[''].concat(tps).map(t=>`<button data-t="${t}" aria-pressed="${c.topic===t}">${t?(t.includes('.')?t+' ':'')+esc(TOPICS[t]):'All topics'}</button>`).join(''):'';
+  $('hbubble').textContent=greet();$('plc').innerHTML=planetCard();
+  const n=pool().length;
+  $('modes').innerHTML=modeList().map(m=>`<button class="mode${m.wide?' wide':''}" data-m="${m.id}" ${n?'':'disabled'}><span class="ic"><svg viewBox="0 0 24 24">${m.ic}</svg></span><span><b>${m.name}</b><br><span>${m.sub}</span></span></button>`).join('');
+  $('emptyMsg').classList.toggle('hide',!!n);
+}
+function renderPick(){
+  $('picks').innerHTML=['I','A'].map(k=>{const co=COURSE[k];const ws=W.filter(w=>w.co===k);const m=ws.filter(mastered).length;
+    return `<button class="pickc" data-c="${k}"><span class="pl">${k==='I'?'IGCSE':'A level'}</span><b>${esc(co.name)}</b><small>${ws.length} terms · ${k==='I'?'5 units, subject and general vocabulary':'4 themes plus business communication'}</small><span class="bar"><i style="width:${ws.length?m/ws.length*100:0}%"></i></span></button>`}).join('')}
+function yday(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().kind=b.dataset.k;save();renderHome()};
+$('units').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().unit=+b.dataset.u;C().topic='';save();renderHome()};
+$('topics').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().topic=b.dataset.t;save();renderHome()};
+$('picks').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.course=b.dataset.c;save();renderHome();show('home')};
+$('swap').onclick=()=>{S.course='';save();renderHome()};
+$('modes').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const m=b.dataset.m;m==='wb'?openWords():m==='lg'?openLeague():m==='tp'?openTeach():start(m)};
+function show(id){['signin','uname','pick','home','lesson','results','words','league','teach'].forEach(x=>$(x).classList.toggle('hide',x!==id));window.scrollTo(0,0)}
+
+/* galileo, stars and planets */
+const pick=a=>a[Math.random()*a.length|0];
+const SAY={ok:['Eccellente! The stars agree.','Bravo! Another star in your sky.','Perfetto! You see it clearly.','Magnifico! Keep observing.','Sharp eyes, like a telescope in focus.','Eppur si muove, and so does your score!'],
+ bad:['Not quite. Even I needed a second look.','Close! Adjust your telescope and try again.','Mistakes are how we discover things.','No matter. That word will come back later.','The sky was cloudy for that one. Keep going!'],
+ sk:'Match each English term with its Slovak partner.',dt:'Which term matches my definition?',td:'Which definition is correct?',sen:'Which word completes the sentence?',qf:'Quick! The night won\'t last forever!',
+ last:'Careful, only one star left!'};
+const STAR='<svg viewBox="0 0 24 24"><path fill="#e9a23b" stroke="#b9741a" stroke-width="1" d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>';
+const PLANETS=[{n:'Moon',x:0,a:'#efece6',b:'#8f8a84'},{n:'Mercury',x:40,a:'#dcc6a8',b:'#7d6650'},{n:'Venus',x:120,a:'#ffe3a3',b:'#c98a2b'},{n:'Earth',x:250,a:'#86d4ff',b:'#1d5fa8',band:'#4caf50'},{n:'Mars',x:450,a:'#ff9b6b',b:'#a63b1d'},{n:'Jupiter',x:700,a:'#f3d7b0',b:'#a8693a',band:'#c07a48'},{n:'Saturn',x:1000,a:'#fbe6b0',b:'#c49a4b',ring:1},{n:'Uranus',x:1400,a:'#c8f4f4',b:'#4aa8b8'},{n:'Neptune',x:1900,a:'#9dbcff',b:'#2a3fa8',band:'#5d7fe0'}];
+const planetOf=xp=>PLANETS.filter(p=>xp>=p.x).at(-1);
+let pid=0;
+function planetSVG(p){const i='p'+(pid++);
+  const bands=p.band?`<g clip-path="url(#c${i})"><g class="bands">${[0,1,2,3,4].map(k=>`<path d="M${k*40-40} ${34+k%2*14} q20 -5 40 0 t40 0" stroke="${p.band}" stroke-width="5" fill="none" opacity=".6"/><path d="M${k*40-40} ${58+k%2*6} q20 5 40 0" stroke="${p.band}" stroke-width="4" fill="none" opacity=".5"/>`).join('')}</g></g>`:'';
+  const el=`<g transform="rotate(-18 50 50)"><ellipse cx="50" cy="50" rx="44" ry="11" fill="none" stroke="#d9b86a" stroke-width="5"`;
+  const back=p.ring?el+' opacity=".6"/></g>':'',front=p.ring?el+` clip-path="url(#r${i})"/></g>`:'';
+  return `<svg class="psvg" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="g${i}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="${p.a}"/><stop offset="1" stop-color="${p.b}"/></radialGradient><clipPath id="c${i}"><circle cx="50" cy="50" r="30"/></clipPath><clipPath id="r${i}"><rect x="0" y="50" width="100" height="50"/></clipPath></defs>${back}<circle cx="50" cy="50" r="30" fill="url(#g${i})"/>${bands}${front}<circle cx="41" cy="40" r="8" fill="#fff" opacity=".18"/><g class="orb"><path transform="translate(50 6) scale(.42) translate(-12 -12)" fill="#ffd36b" d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z"/></g></svg>`}
+function planetCard(){const p=planetOf(S.xp),n=PLANETS[PLANETS.indexOf(p)+1];
+  return `<div class="pv">${planetSVG(p)}</div><div style="flex:1"><small>Your world</small><b>${p.n}</b><small>${n?`${n.x-S.xp} XP to reach ${n.n}`:'You have explored every planet!'}</small>${n?`<span class="bar"><i style="width:${(S.xp-p.x)/(n.x-p.x)*100}%"></i></span>`:''}</div>`}
+function greet(){const hr=new Date().getHours();const hi=hr<12?'Buongiorno!':hr<18?'Buon pomeriggio!':'Buonasera!';
+  return S.xp?`${hi} Shall we explore more words today?`:`${hi} I'm Galileo. Let's discover some business words together.`}
+function say(t,mood){$('bubble').textContent=t;const b=$('bubble');b.style.animation='none';void b.offsetWidth;b.style.animation='';const g=$('gal');g.classList.remove('happy','sad');void g.offsetWidth;if(mood)g.classList.add(mood)}
+function burst(el){const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  for(let i=0;i<9;i++){const s=document.createElement('span');s.className='spark';s.innerHTML=STAR;const a=i/9*6.28+Math.random()*.5,d=50+Math.random()*40;
+    s.style.left=cx-9+'px';s.style.top=cy-9+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),750)}}
+function starfall(n){for(let i=0;i<n;i++){const s=document.createElement('span');s.className='fall';s.innerHTML=STAR;s.style.left=Math.random()*100+'vw';s.style.animationDuration=1.6+Math.random()*1.6+'s';s.style.animationDelay=Math.random()*.8+'s';document.body.appendChild(s);setTimeout(()=>s.remove(),4200)}}
+function drawLives(){$('lives').innerHTML=L.mode==='qf'?'':Array.from({length:5},(_,i)=>`<span>${STAR}</span>`).join('');$('lives').querySelectorAll('span').forEach((s,i)=>{if(i>=L.lives)s.firstChild.classList.add('lost')})}
+function loseLife(){if(L.mode==='qf')return false;L.lives--;const s=$('lives').querySelectorAll('span')[L.lives];if(s)s.firstChild.classList.add('lost');if(L.lives===1)setTimeout(()=>L&&say(SAY.last,'sad'),900);return L.lives<=0}
+function setHint(on,fn){const h=$('hint');h.classList.toggle('hide',L.mode==='qf');h.disabled=!on;h.onclick=()=>{if(h.disabled)return;h.disabled=true;L.hints++;fn()}}
+
+/* lesson engine */
+let L=null,tick=null;
+const label=()=>{const c=C(),co=CO();if(S.course==='A')return (c.unit?(c.unit===5?co.units[4]:'Theme '+c.unit):'All themes')+(c.topic?' · '+(c.topic.includes('.')?c.topic+' ':'')+TOPICS[c.topic]:'');return (c.unit?'Unit '+c.unit:'All units')+' · '+({S:'Subject',G:'General',B:'All'}[c.kind])+' vocabulary'};
+function start(mode){
+  const p=shuf(pool());L={mode,log:[],right:0,wrong:0,xp:0,missed:[],seen:new Set(),lives:5,hints:0,xp0:S.xp};
+  show('lesson');drawLives();$('timer').classList.toggle('hide',mode!=='qf');
+  if(mode==='sk'){const r=[],used=new Set();for(const w of p){if(used.has(w.sk.toLowerCase())||used.has(w.t.toLowerCase()))continue;used.add(w.sk.toLowerCase());used.add(w.t.toLowerCase());r.push(w);if(r.length>=15)break}
+    L.rounds=[];for(let i=0;i<r.length;i+=5)L.rounds.push(r.slice(i,i+5));if(L.rounds.length>1&&L.rounds.at(-1).length<3)L.rounds.at(-2).push(...L.rounds.pop());L.total=r.length;L.done=0;say(SAY.sk);pairRound()}
+  else if(mode==='qf'){L.score=0;L.combo=0;L.end=Date.now()+60000;L.deck=p;L.i=0;say(SAY.qf);setHint(false);tick=setInterval(qfTick,200);qfTick();qfQ()}
+  else{L.q=p.slice(0,10).map((w,i)=>({w,t:mode==='sen'?'sen':(i%3===2?'td':'dt')}));L.total=L.q.length;L.done=0;nextQ()}
+}
+const prog=()=>{$('pbar').style.width=(L.done/L.total*100)+'%'};
+function mark(w,ok){L.log.push({term:w.id,ok:!!ok,hint:!!L.curHint});L.curHint=false;if(ok){S.m[w.id]=(S.m[w.id]||0)+1}else{S.m[w.id]=0;if(!L.seen.has(w.id))L.missed.push(w)}L.seen.add(w.id)}
+
+/* Slovak pairs */
+function pairRound(){
+  prog();const r=L.rounds.shift();L.left=r.length;
+  const L1=shuf(r),R1=shuf(r);
+  $('stage').innerHTML=`<div class="pairs"><div class="col">${L1.map(w=>`<button class="opt" data-id="${w.id}" data-s="e">${esc(w.t)}</button>`).join('')}</div><div class="col">${R1.map(w=>`<button class="opt" data-id="${w.id}" data-s="s">${esc(w.sk)}</button>`).join('')}</div></div>`;
+  $('bottom').innerHTML='';let sel=null;const miss=new Set(),hinted=new Set();
+  const hintFn=()=>{const left=[...$('stage').querySelectorAll('.opt[data-s=e]:not(.done)')];if(!left.length)return;const id=pick(left).dataset.id;hinted.add(+id);
+    $('stage').querySelectorAll(`.opt[data-id="${id}"]`).forEach(x=>{x.classList.remove('hinted');void x.offsetWidth;x.classList.add('hinted')});say('Look through my telescope: these two belong together.')};
+  setHint(true,hintFn);
+  $('stage').querySelector('.pairs').onclick=e=>{const b=e.target.closest('.opt');if(!b||b.classList.contains('done')||!L)return;
+    if(!sel||sel.dataset.s===b.dataset.s){if(sel)sel.classList.remove('sel');sel=b;b.classList.add('sel');return}
+    const a=sel;sel=null;a.classList.remove('sel');const w=W[+a.dataset.id];
+    if(a.dataset.id===b.dataset.id){tone(true);burst(b);[a,b].forEach(x=>{x.classList.add('ok');setTimeout(()=>{x.classList.remove('ok');x.classList.add('done')},350)});
+      if(!miss.has(w.id)){L.right++;L.xp+=hinted.has(w.id)?1:2;L.curHint=hinted.has(w.id);mark(w,true)}L.done++;prog();
+      if(Math.random()<.35)say(pick(SAY.ok),'happy');
+      if(--L.left===0){setHint(false);setTimeout(()=>{if(!L)return;if(L.rounds.length){pairRound();say('Next constellation of words!')}else finish()},650)}}
+    else{tone(false);L.wrong++;[a,b].forEach(x=>{const id=+x.dataset.id;if(!miss.has(id)){miss.add(id);mark(W[id],false)}x.classList.add('no');setTimeout(()=>x.classList.remove('no'),400)});
+      say(pick(SAY.bad),'sad');if(loseLife())setTimeout(()=>finish(true),800)}};
+}
+
+/* multiple-choice questions */
+function nextQ(){
+  prog();if(!L.q.length)return finish();const q=L.q[0];const w=q.w;let prompt,opts,cls='',six='';
+  if(q.t==='dt'){prompt=esc(w.d);cls='def';opts=shuf([w,...distract(w,3,'t')]).map(x=>({id:x.id,txt:x.t}))}
+  else if(q.t==='td'){prompt=esc(w.t);opts=shuf([w,...distract(w,2,'d')]).map(x=>({id:x.id,txt:x.d,small:1}))}
+  else{cls='def';six=' six';prompt=esc(w.s).replace('___','<span class="gap">&nbsp;</span>');opts=shuf([w,...distract(w,5,'a')]).map(x=>({id:x.id,txt:x.a}))}
+  say(q.again?'This one is back. You can do it!':SAY[q.t]);
+  $('stage').innerHTML=`<p class="qt ${cls}">${prompt}</p><div class="opts${six}">${opts.map(o=>`<button class="opt${o.small?' small':''}" data-id="${o.id}">${esc(o.txt)}</button>`).join('')}</div>`;
+  let pick1=null,used=false;$('bottom').innerHTML='<button class="btn" id="chk" disabled>Check</button>';
+  setHint(true,()=>{used=true;const wrong=shuf([...$('stage').querySelectorAll('.opt')].filter(x=>+x.dataset.id!==w.id&&!x.classList.contains('gone')));
+    if(q.t==='dt')say(`Hint: in Slovak it is "${w.sk}". It starts with "${w.t[0].toUpperCase()}".`);
+    else if(q.t==='td'){wrong.slice(0,1).forEach(x=>x.classList.add('gone'));say('I have ruled one out for you. Not that one!')}
+    else{wrong.slice(0,2).forEach(x=>x.classList.add('gone'));say(`Hint: in Slovak, "${w.sk}". I have removed two wrong words.`)}
+    if(pick1&&pick1.classList.contains('gone')){pick1.classList.remove('sel');pick1=null;$('chk').disabled=true}});
+  $('stage').querySelector('.opts').onclick=e=>{const b=e.target.closest('.opt');if(!b||L.locked)return;$('stage').querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');pick1=b;$('chk').disabled=false};
+  L.locked=false;$('chk').onclick=()=>{if(!pick1)return;L.locked=true;setHint(false);const ok=+pick1.dataset.id===w.id;
+    $('stage').querySelectorAll('.opt').forEach(x=>{x.classList.remove('sel');if(+x.dataset.id===w.id)x.classList.add('ok');else if(x===pick1)x.classList.add('no')});
+    tone(ok);L.curHint=used;mark(w,ok);L.q.shift();let out=false;
+    if(ok){L.right++;L.xp+=used||q.again?1:3;L.done++;burst(pick1);say(pick(SAY.ok),'happy')}else{L.wrong++;if(q.again)L.done++;else L.q.push({...q,again:1});say(pick(SAY.bad),'sad');out=loseLife()}
+    const full=q.t==='sen'?esc(w.s).replace('___','<b>'+esc(capA(w))+'</b>'):'<b>'+esc(w.t)+'</b>: '+esc(w.d);
+    $('bottom').innerHTML=`<div class="sheet ${ok?'okS':'noS'}"><h3>${ok?pick(['Nice!','Correct!','Great job!','Spot on!']):out?'Out of stars':'Not quite'}</h3><p>${full}<br>Slovensky: ${esc(w.sk)}</p><button class="btn" id="cont">${out?'See results':'Continue'}</button></div>`;
+    $('cont').focus();$('cont').onclick=()=>out?finish(true):nextQ()};
+}
+
+/* quick fire */
+function qfTick(){if(!L)return;const left=Math.max(0,L.end-Date.now());{const sec=Math.ceil(left/1000);$('timer').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')};$('pbar').style.width=(left/600)+'%';if(left<10000&&!L.warned){L.warned=1;say('Ten seconds left. Presto!')}if(!left){clearInterval(tick);finish()}}
+function qfQ(){
+  if(L.i>=L.deck.length){L.deck=shuf(L.deck);L.i=0}const w=L.deck[L.i++];const useSk=Math.random()<.5;
+  const opts=shuf([w,...distract(w,3,'t')]);
+  $('stage').innerHTML=`<p class="qk">${useSk?'Slovak → English':'Definition → term'}<span style="float:right;color:var(--m)">Score ${L.score}</span></p><p class="qt ${useSk?'':'def'} flash">${esc(useSk?w.sk:w.d)}</p><div class="opts">${opts.map(x=>`<button class="opt" data-id="${x.id}">${esc(x.t)}</button>`).join('')}</div><p class="combo">${L.combo>=3?'Combo ×'+L.combo+'!':''}</p>`;
+  $('bottom').innerHTML='';let busy=false;
+  $('stage').querySelector('.opts').onclick=e=>{const b=e.target.closest('.opt');if(!b||busy||!L||L.mode!=='qf')return;busy=true;const ok=+b.dataset.id===w.id;
+    b.classList.add(ok?'ok':'no');if(!ok)$('stage').querySelector(`.opt[data-id="${w.id}"]`).classList.add('ok');
+    tone(ok);mark(w,ok);if(ok){L.score++;L.combo++;L.right++;L.xp+=L.combo>=3?2:1;burst(b);if(L.combo%5===0)say(`Combo ×${L.combo}! Stellare!`,'happy')}else{L.combo=0;L.wrong++;$('gal').classList.remove('sad');void $('gal').offsetWidth;$('gal').classList.add('sad')}
+    setTimeout(()=>{if(L&&L.mode==='qf'&&Date.now()<L.end)qfQ()},ok?350:900)};
+}
+
+/* results */
+function finish(out){
+  clearInterval(tick);if(!L)return;const d=today();
+  if(L.right>0&&S.last!==d){S.streak=S.last===yday()?S.streak+1:1;S.last=d}
+  const bonus=!out&&L.mode!=='qf'?L.lives:0;L.xp+=bonus;if(ON.user)syncLesson(L.mode,L.log.slice(),bonus);
+  const before=planetOf(S.xp);S.xp+=L.xp;const after=planetOf(S.xp);let best='';
+  if(L.mode==='qf'){const k=S.course+C().unit+C().kind+C().topic;const pb=S.best[k]||0;if(L.score>pb){S.best[k]=L.score;best=pb?'New personal best!':'First score set!'}else best='Best: '+pb}
+  save();const acc=L.right+L.wrong?Math.round(L.right/(L.right+L.wrong)*100):0;
+  const title=out?'Out of stars!':L.mode==='qf'?L.score+' correct':acc>=90?'Lesson complete!':acc>=60?'Well done!':'Keep practising!';
+  const msg=out?'Even the brightest astronomers have cloudy nights. Review the words below and try again!':L.mode==='qf'?(best.startsWith('New')?'A new record! I must write this in my notebook.':'Quick thinking! Can you beat your best?'):acc>=90?'Magnifico! Your knowledge shines like Jupiter.':acc>=60?'Good observing! A few more looks and you will master them.':'Every great discovery takes patience. Let us try again!';
+  const lvl=after!==before?`<div class="lvl"><div class="pv">${planetSVG(after)}</div><b>New world: ${after.n}!</b><span style="color:var(--mut);font-size:15px">${after.n==='Jupiter'?'I discovered four moons around Jupiter in 1610. Now you have reached it too!':'You have travelled further across the solar system.'}</span></div>`:'';
+  $('results').innerHTML=`<div class="gal${out?' sad':' happy'}"><img src="${$('gal').querySelector('img').src}" alt="Galileo"></div><div class="bubble">${esc(msg)}</div>
+  <p class="qk">${esc(label())}</p><p class="big">${title}</p><p style="margin:0;color:var(--mut)">${best||(bonus?`+${bonus} bonus XP for the stars you kept`:'Every correct answer moves a word closer to mastered.')}</p>${lvl}
+  <div class="tiles"><div class="tile"><small>XP earned</small><b>+${L.xp}</b></div><div class="tile"><small>Accuracy</small><b>${acc}%</b></div><div class="tile"><small>Streak</small><b>${S.streak}</b></div></div>
+  ${L.missed.length?`<h2 style="text-align:left">Words to review</h2><div class="review">${L.missed.slice(0,12).map(w=>`<div class="rv"><b>${esc(w.t)}</b> · ${esc(w.sk)}<i>${esc(w.d)}</i></div>`).join('')}</div>`:''}
+  ${ON.user?'<p class="note" id="syncNote">Saving to your account…</p>':''}<button class="btn" id="again">Play again</button><button class="btn" id="homeB">Back to home</button>`;
+  const m=L.mode;L=null;show('results');$('xp').textContent=S.xp;$('streak').textContent=S.streak;$('again').onclick=()=>start(m);$('homeB').onclick=goHome;
+  if(!out&&(acc>=60||lvl))starfall(lvl?28:14);
+}
+function goHome(){clearInterval(tick);L=null;renderHome();show('home')}
+$('quit').onclick=goHome;
+
+/* word bank */
+function openWords(){$('wtitle').textContent=label().replace(' vocabulary','');$('q').value='';drawWords();show('words')}
+function drawWords(){const q=$('q').value.trim().toLowerCase();const ws=pool().filter(w=>!q||(w.t+' '+w.sk+' '+w.d).toLowerCase().includes(q)).sort((a,b)=>a.t.localeCompare(b.t));
+  $('wlist').innerHTML=ws.length?ws.map(w=>`<div class="wcard"><div class="h"><b>${esc(w.t)}</b><span class="sk">${esc(w.sk)}</span><span class="meta">${w.co==='I'?'Unit '+w.u+' · '+esc(w.c)+' · '+(w.k==='S'?'Subject':'General'):w.u===5?esc(w.c):'Theme '+w.u+' · '+esc(w.c)}${mastered(w)?' · mastered':''}</span></div><p>${esc(w.d)}</p><p class="ex">${esc(w.s.replace('___',capA(w)))}</p></div>`).join(''):'<p class="empty">No terms match that search.</p>'}
+$('q').oninput=drawWords;$('wback').onclick=goHome;
+document.addEventListener('keydown',e=>{if($('lesson').classList.contains('hide'))return;const n=+e.key;if(n>=1&&n<=6){const o=$('stage').querySelectorAll('.opts .opt')[n-1];if(o)o.click()}else if(e.key==='Enter'){const b=$('cont')||$('chk');if(b&&!b.disabled){e.preventDefault();b.click()}}});
+/* ---------- online: school sign-in, sync, leagues, teacher panel ---------- */
+const ON={enabled:false,user:null};
+async function api(path,opt={}){
+  const o={credentials:'same-origin',headers:{}};
+  if(opt.body!==undefined){o.method=opt.method||'POST';o.headers['content-type']='application/json';o.body=JSON.stringify(opt.body)}else if(opt.method)o.method=opt.method;
+  const r=await fetch(path,o);let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(d.error||('Request failed ('+r.status+')'));return d}
+const isStaff=()=>ON.user&&(ON.user.role==='moderator'||ON.user.role==='admin');
+const isAdmin=()=>ON.user&&ON.user.role==='admin';
+function modeList(){const l=MODES.slice();l.push({id:'lg',name:'League tables',sub:ON.enabled?'Weekly and monthly XP, streaks and all-time leaders':'Opens when school sign-in is switched on',ic:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',wide:true});
+  if(isStaff())l.push({id:'tp',name:'Teacher panel',sub:isAdmin()?'Student results, emails and moderator roles':'Student results and emails',ic:'<circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3 20a6 6 0 0 1 12 0M16 11h5M16 15h5M16 7h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',wide:true});return l}
+function acctBar(){const el=$('acct');if(!ON.user){el.classList.add('hide');return}el.classList.remove('hide');
+  el.innerHTML=`<span>Signed in as <b>${esc(ON.user.username||'')}</b>${ON.user.role!=='student'?` <i class="role">${esc(ON.user.role)}</i>`:''}</span><button id="signout">Sign out</button>`;
+  $('signout').onclick=async()=>{try{await api('/auth/logout',{method:'POST',body:{}})}catch(e){}location.href='/'}}
+async function loadProgress(){try{const p=await api('/api/progress');S.xp=p.xp;S.streak=p.streak;S.last=p.streak?(p.lastDay===p.today?today():yday()):'';S.m=p.mastery||{};save()}catch(e){}}
+async function syncLesson(mode,log,bonus){
+  if(!ON.user||!log.length)return;let last=null;
+  try{for(let i=0;i<log.length;i+=60){last=await api('/api/answers',{body:{course:S.course,mode,bonus:i===0?bonus:0,answers:log.slice(i,i+60)}})}
+    if(last){S.xp=last.xpTotal;S.streak=last.streak;S.last=today();save();$('xp').textContent=S.xp;$('streak').textContent=S.streak;
+      const n=$('syncNote');if(n)n.textContent=last.capped?'Saved. You have reached today\'s XP limit, so come back tomorrow for more!':'Saved to your account.'}}
+  catch(e){const n=$('syncNote');if(n)n.textContent='Could not save this lesson: '+e.message}}
+
+/* sign-in and username screens */
+function showSignin(){const err=new URLSearchParams(location.search).get('signin_error');$('signErr').textContent=err||'';$('signErr').classList.toggle('hide',!err);show('signin')}
+function showUname(){$('unErr').textContent='';show('uname');setTimeout(()=>$('unInput').focus(),50)}
+$('unForm').onsubmit=async e=>{e.preventDefault();const name=$('unInput').value.trim();$('unBtn').disabled=true;
+  try{const r=await api('/api/me/username',{body:{username:name}});ON.user.username=r.username;await loadProgress();acctBar();renderHome();show(S.course?'home':'pick')}
+  catch(err){$('unErr').textContent=err.message}finally{$('unBtn').disabled=false}};
+
+/* league tables */
+let LB='week';
+const LBS=[['week','This week','XP'],['month','This month','XP'],['streak','Streaks','days'],['all','All time','XP']];
+function openLeague(){show('league');drawLeague()}
+async function drawLeague(){
+  $('lgTabs').innerHTML=LBS.map(([k,l])=>`<button data-b="${k}" aria-pressed="${LB===k}">${l}</button>`).join('');
+  $('lgHide').classList.toggle('hide',!ON.user);if(ON.user)$('lgHideBox').checked=!!ON.user.hideFromLeagues;
+  if(!ON.enabled){$('lgList').innerHTML='<p class="empty">League tables open once school sign-in is switched on. Until then, progress is saved on this device only.</p>';return}
+  $('lgList').innerHTML='<p class="lgload">Loading…</p>';
+  try{const d=await api('/api/leaderboard?board='+LB);const unit=LBS.find(x=>x[0]===LB)[2];
+    $('lgList').innerHTML=d.rows.length?d.rows.map(r=>`<div class="lgrow${r.me?' me':''}"><span class="rk" data-r="${r.rank<=3?r.rank:''}">${r.rank}</span><b>${esc(r.username)}</b><span class="val">${r.value} ${unit}</span></div>`).join(''):'<p class="empty">No one is on this table yet. Finish a lesson to claim first place!</p>'}
+  catch(e){$('lgList').innerHTML=`<p class="empty">${esc(e.message)}</p>`}}
+$('lgTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;LB=b.dataset.b;drawLeague()};
+$('lgHideBox').onchange=async e=>{const v=e.target.checked;try{await api('/api/me/settings',{body:{hideFromLeagues:v}});ON.user.hideFromLeagues=v;drawLeague()}catch(err){e.target.checked=!v}};
+$('lgBack').onclick=goHome;
+
+/* teacher panel */
+function openTeach(){show('teach');$('tpDetail').classList.add('hide');$('tpListWrap').classList.remove('hide');loadUsers()}
+let tpTimer=null;
+async function loadUsers(){const q=$('tpQ').value.trim();$('tpList').innerHTML='<p class="lgload">Loading…</p>';
+  try{const d=await api('/api/mod/users?q='+encodeURIComponent(q));
+    $('tpCount').textContent=d.users.length+' account'+(d.users.length===1?'':'s');
+    $('tpList').innerHTML=d.users.length?d.users.map(u=>`<button class="tprow" data-id="${Number(u.id)}"><span><b>${esc(u.username||'(no username yet)')}</b>${u.role!=='student'?` <i class="role">${esc(u.role)}</i>`:''}<small>${esc(u.email)}</small></span><span class="tpn"><b>${Number(u.week_xp)}</b><small>XP this week</small></span><span class="tpn"><b>${Number(u.streak)}</b><small>streak</small></span></button>`).join(''):'<p class="empty">No accounts match.</p>'}
+  catch(e){$('tpList').innerHTML=`<p class="empty">${esc(e.message)}</p>`}}
+$('tpQ').oninput=()=>{clearTimeout(tpTimer);tpTimer=setTimeout(loadUsers,300)};
+$('tpList').onclick=e=>{const b=e.target.closest('.tprow');if(b)openUser(+b.dataset.id)};
+$('tpBack').onclick=()=>{if(!$('tpDetail').classList.contains('hide')){$('tpDetail').classList.add('hide');$('tpListWrap').classList.remove('hide');loadUsers()}else goHome()};
+async function openUser(id){$('tpListWrap').classList.add('hide');const el=$('tpDetail');el.classList.remove('hide');el.innerHTML='<p class="lgload">Loading…</p>';window.scrollTo(0,0);
+  try{const d=await api('/api/mod/users/'+id);const u=d.user;
+    const byUnit={};for(const t of d.terms){const w=W[t.term_id];if(!w)continue;const k=w.co+'|'+w.u;const g=byUnit[k]||(byUnit[k]={co:w.co,u:w.u,seen:0,m:0,total:W.filter(x=>x.co===w.co&&x.u===w.u).length});g.seen++;if(t.score>=2)g.m++}
+    const units=Object.values(byUnit).sort((a,b)=>a.co.localeCompare(b.co)||a.u-b.u);
+    const weak=d.terms.filter(t=>t.wrong>0&&W[t.term_id]).sort((a,b)=>b.wrong-a.wrong).slice(0,10);
+    const ans=d.modes.reduce((s,m)=>s+m.answers,0),cor=d.modes.reduce((s,m)=>s+(m.correct||0),0);
+    const maxDay=Math.max(1,...d.days.map(x=>x.xp));
+    const uname=n=>n.co==='I'?'IGCSE Unit '+n.u:n.u===5?'A level Business communication':'A level Theme '+n.u;
+    el.innerHTML=`<div class="tphead"><b>${esc(u.username||'(no username yet)')}</b> ${u.role!=='student'?`<i class="role">${esc(u.role)}</i>`:''}<small>${esc(u.email)} · joined ${esc(String(u.created_at).slice(0,10))} · last active ${esc(String(u.last_seen||'').slice(0,10))}${u.hide_from_leagues?' · hidden from leagues':''}</small></div>
+    <div class="tiles"><div class="tile"><small>Total XP</small><b>${Number(u.xp)}</b></div><div class="tile"><small>Accuracy</small><b>${ans?Math.round(cor/ans*100):0}%</b></div><div class="tile"><small>Best streak</small><b>${Number(u.best_streak)}</b></div></div>
+    <h2>Last 4 weeks</h2>${d.days.length?`<div class="dbars">${last28().map(day=>{const x=d.days.find(r=>r.day===day);return `<span title="${esc(day)}: ${x?Number(x.xp):0} XP">${x?`<i style="height:${Math.max(4,x.xp/maxDay*100)}%"></i>`:''}</span>`}).join('')}</div><small class="note">${d.days.length} active day${d.days.length===1?'':'s'} · ${d.days.reduce((s,x)=>s+x.answers,0)} answers</small>`:'<p class="empty">No activity in the last 4 weeks.</p>'}
+    <h2>Words mastered by unit</h2>${units.length?units.map(g=>`<div class="ubar"><span>${esc(uname(g))}</span><span class="bar"><i style="width:${g.m/g.total*100}%"></i></span><small>${g.m} of ${g.total} mastered · ${g.seen} practised</small></div>`).join(''):'<p class="empty">Nothing practised yet.</p>'}
+    ${weak.length?`<h2>Most-missed words</h2><div class="review">${weak.map(t=>{const w=W[t.term_id];return `<div class="rv"><b>${esc(w.t)}</b> · ${esc(w.sk)}<i>Missed ${Number(t.wrong)} of ${Number(t.seen)} times</i></div>`}).join('')}</div>`:''}
+    <h2>Manage</h2><form class="tpform" id="rnForm"><input class="search" id="rnInput" maxlength="20" value="${esc(u.username||'')}" aria-label="New username"><button class="swap">Rename</button></form><p class="err" id="rnErr"></p>
+    ${isAdmin()&&u.role!=='admin'?`<button class="btn" id="roleBtn">${u.role==='moderator'?'Remove moderator role':'Make moderator'}</button>`:''}`;
+    $('rnForm').onsubmit=async e=>{e.preventDefault();try{await api(`/api/mod/users/${id}/username`,{body:{username:$('rnInput').value.trim()}});openUser(id)}catch(err){$('rnErr').textContent=err.message}};
+    if($('roleBtn'))$('roleBtn').onclick=async()=>{try{await api(`/api/admin/users/${id}/role`,{body:{role:u.role==='moderator'?'student':'moderator'}});openUser(id)}catch(err){$('rnErr').textContent=err.message}};
+  }catch(e){el.innerHTML=`<p class="empty">${esc(e.message)}</p>`}}
+
+const last28=()=>Array.from({length:28},(_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')});
+/* start-up */
+async function boot(){
+  sndIcon();
+  try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),5000);const r=await fetch('/api/me',{credentials:'same-origin',signal:ctl.signal});clearTimeout(t);
+    if(r.ok&&(r.headers.get('content-type')||'').includes('json')){const d=await r.json();ON.enabled=!!d.authEnabled;ON.user=d.user}}catch(e){}
+  if(ON.enabled&&!ON.user)return showSignin();
+  if(ON.user&&!ON.user.username)return showUname();
+  if(ON.user)await loadProgress();
+  acctBar();renderHome();if(S.course)show('home');
+}
+boot();
+
+}
+</script>
+</body></html>

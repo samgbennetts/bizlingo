@@ -1,0 +1,16 @@
+{
+  "name": "bizlingo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Bizlingo: business vocabulary revision for Galileo School",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "migrate": "wrangler d1 migrations apply DB --remote",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.148.0"
+  },
+  "type": "module"
+}
