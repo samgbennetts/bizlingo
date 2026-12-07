@@ -11,7 +11,7 @@ const MAX_BONUS_PER_LESSON = 5;
 const MAX_ANSWERS_PER_REQUEST = 60;
 const DAILY_XP_CAP = 600;
 const DAILY_ANSWER_CAP = 2000;
-const MODES = new Set(['sk', 'def', 'sen', 'qf']);
+const MODES = new Set(['sk', 'def', 'sen', 'qf', 'nb', 'gm']); // gm = games (sort, order, calculate, word games…)
 const COURSES = new Set(['I', 'A']);
 const TZ = 'Europe/Bratislava';
 
@@ -277,9 +277,9 @@ async function saveAnswers(env, user, body) {
   let correctCount = 0;
   for (const a of body.answers) {
     const term = Number(a && a.term);
-    if (!Number.isInteger(term) || term < 0 || term > 100000) return bad('Invalid term.');
+    if (!Number.isInteger(term) || term < (body.mode === 'gm' ? -1 : 0) || term > 100000) return bad('Invalid term.');
     const ok = !!a.ok, hint = !!a.hint;
-    let xp = !ok ? 0 : (hint || body.mode === 'qf') ? 1 : body.mode === 'sk' ? 2 : MAX_XP_PER_ANSWER;
+    let xp = !ok ? 0 : (hint || body.mode === 'qf') ? 1 : (body.mode === 'sk' || body.mode === 'gm') ? 2 : MAX_XP_PER_ANSWER;
     xp = Math.min(xp, room); room -= xp;
     if (ok) correctCount++;
     rows.push({ term, ok, hint, xp });
@@ -297,7 +297,7 @@ async function saveAnswers(env, user, body) {
   for (const r of rows) {
     stmts.push(env.DB.prepare('INSERT INTO answers (user_id, day, course, mode, term_id, correct, hint, xp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(user.id, day, body.course, body.mode, r.term, r.ok ? 1 : 0, r.hint ? 1 : 0, r.xp));
-    stmts.push(env.DB.prepare(
+    if (r.term >= 0) stmts.push(env.DB.prepare(
       `INSERT INTO term_progress (user_id, term_id, score, seen, wrong) VALUES (?, ?, ?, 1, ?)
        ON CONFLICT(user_id, term_id) DO UPDATE SET
          score = CASE WHEN excluded.score > 0 THEN term_progress.score + 1 ELSE 0 END,

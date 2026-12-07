@@ -80,6 +80,10 @@ ok(pr.mastery[5] >= 2, 'mastery tracked');
 const p1 = (await j(await call('/api/progress', { cookie: st1.cookie }))).data;
 ok(p1.mastery[3] === 0 && p1.mastery[1] === 1, 'wrong resets score');
 
+r = await j(await call('/api/answers', { method: 'POST', cookie: st1.cookie, body: { course: 'I', mode: 'gm', answers: [{ term: -1, ok: true }, { term: -1, ok: true, hint: true }, { term: 12, ok: true }] } }));
+ok(r.status === 200 && r.data.xp === 2 + 1 + 2, 'games xp ' + JSON.stringify(r.data));
+ok((await call('/api/answers', { method: 'POST', cookie: st1.cookie, body: { course: 'I', mode: 'def', answers: [{ term: -1, ok: true }] } })).status === 400, 'term -1 only for games');
+ok(DB.raw.prepare('SELECT COUNT(*) c FROM term_progress WHERE term_id < 0').get().c === 0, 'no progress rows for non-term games');
 // 6. Streak continuation: pretend last activity was yesterday
 const y = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bratislava' }).format(new Date(Date.now() - 86400000));
 DB.raw.prepare('UPDATE user_stats SET last_day = ?, streak = 4, best_streak = 4 WHERE user_id = (SELECT id FROM users WHERE username = ?)').run(y, 'StarJana');
