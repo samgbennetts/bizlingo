@@ -15,7 +15,7 @@ const HGROUPS=[{h:'Practise',ids:['sk','def','sen','qf','nb']},{h:'Exam skills',
 const dayNum=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
 if(!S.nb)S.nb={};if(!S.dw)S.dw={};
 const unitOf=x=>{if(typeof x.u==='number')return x.u;const p=String(x.u).split('|');return +(x.c==='IA'&&S.course==='A'?p[1]:p[0])};
-function scopeOf(list){const l=list.filter(x=>x.c.includes(S.course));const u=C().unit;const byU=l.filter(x=>unitOf(x)===u);return u&&byU.length?byU:l}
+function scopeOf(list){const l=list.filter(x=>x.c.includes(S.course));const us=C().units;const byU=l.filter(x=>us.includes(unitOf(x)));return us.length&&byU.length?byU:l}
 const lettersOf=s=>s.toUpperCase().replace(/[^A-Z]/g,'');
 function gsay(t,mood){const b=$('gbubble');b.textContent=t;b.style.animation='none';void b.offsetWidth;b.style.animation='';const g=$('ggal');g.classList.remove('happy','sad');void g.offsetWidth;if(mood)g.classList.add(mood)}
 let G=null;

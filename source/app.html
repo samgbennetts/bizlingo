@@ -72,6 +72,8 @@ h2{font-size:15px;font-weight:900;color:var(--mut);margin:22px 0 10px}
 .crow{display:flex;align-items:center;gap:10px;margin:16px 0 0}.crow b{font-size:20px;font-weight:900;line-height:1.15;flex:1}
 .swap{border:2px solid var(--line);background:var(--card);border-radius:12px;box-shadow:0 3px 0 var(--line);padding:8px 12px;font-size:14px;font-weight:900;color:var(--m);white-space:nowrap;min-height:44px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:2px solid var(--line);background:var(--card);border-radius:12px;box-shadow:0 3px 0 var(--line);padding:8px 12px;font-size:14px;font-weight:800;min-height:44px;text-align:left}
+.selnow{margin:22px 0 0;padding:10px 14px;border-radius:14px;background:var(--mt);color:var(--m);font-size:14px}
+.tgh{margin:12px 0 6px;font-weight:900;font-size:14px;color:var(--m)}.clr{color:var(--m);font-weight:900;text-decoration:underline;padding:0 4px;min-height:0}#topics .note{margin:0 0 10px}
 .chips button small{display:block;font-size:12px;color:var(--mut);font-weight:700}
 .chips button[aria-pressed=true]{border-color:var(--m);background:var(--mt);color:var(--m);box-shadow:0 3px 0 var(--m)}
 </style>
@@ -200,9 +202,9 @@ h2{font-size:15px;font-weight:900;color:var(--mut);margin:22px 0 10px}
   <div class="seg" id="kinds"></div></div>
   <h2 id="unitH">Unit</h2>
   <div class="units" id="units"></div>
-  <div id="topicWrap" class="hide"><h2 id="topicH">Topic</h2><div class="chips" id="topics"></div></div>
+  <div id="topicWrap" class="hide"><h2 id="topicH">Topic</h2><div id="topics"></div></div>
   <div class="modes" id="modes"></div>
-  <div id="emptyMsg" class="empty hide">Unit 3 has no general vocabulary in the book. Choose subject vocabulary, or another unit.</div>
+  <div id="emptyMsg" class="empty hide">No words match this choice. Unit 3 has no general vocabulary in the book, so choose subject vocabulary or add another unit.</div>
   <p class="foot" id="foot"></p>
 </main>
 
@@ -326,6 +328,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 let S={xp:0,streak:0,last:'',course:'',st:{},sound:true,m:{},best:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bizlingo')||'{}'))}catch(e){}
 if(!S.st.I)S.st.I={kind:S.kind||'S',unit:S.unit||0,topic:''};if(!S.st.A)S.st.A={kind:'B',unit:0,topic:''};
+for(const k of ['I','A']){const s=S.st[k];if(!Array.isArray(s.units)){s.units=s.unit?[s.unit]:[];s.topics=s.topic?[s.topic]:[]}delete s.unit;delete s.topic}
 const C=()=>S.st[S.course||'I'];const CO=()=>COURSE[S.course||'I'];
 const save=()=>{try{localStorage.setItem('bizlingo',JSON.stringify(S))}catch(e){}};
 
@@ -337,7 +340,12 @@ $('snd').onclick=()=>{S.sound=!S.sound;save();sndIcon()};
 
 /* pools */
 const inKind=w=>w.co===S.course&&(S.course==='A'||C().kind==='B'||w.k===C().kind);
-const pool=()=>W.filter(w=>inKind(w)&&(!C().unit||w.u===C().unit)&&(!C().topic||w.p===C().topic));
+const TU={};for(const w of W)if(w.p)TU[w.co+w.p]=w.u;
+const topicUnit=t=>TU[S.course+t];
+// A word is in the selection when its unit is selected (or no unit is), and, if any chapters/topics
+// of that unit are selected, it belongs to one of them.
+function inSel(w){const c=C();if(!c.units.length)return true;if(!c.units.includes(w.u))return false;const ts=c.topics.filter(t=>topicUnit(t)===w.u);return !ts.length||ts.includes(w.p)}
+const pool=()=>W.filter(w=>inKind(w)&&inSel(w));
 const mastered=w=>(S.m[w.id]||0)>=2;
 function distract(w,n,field){
   const seen=new Set([w[field].toLowerCase(),w.t.toLowerCase()]);const out=[];
@@ -362,18 +370,18 @@ function renderHome(){
   $('kinds').innerHTML=[['S','Subject'],['G','General'],['B','Both']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${c.kind===k}">${l}</button>`).join('');
   const rows=[[0,isA?'All themes':'All units','']].concat(co.units.map((n,i)=>[i+1,isA&&i===4?'':co.unit+' '+(i+1),n]));
   $('units').innerHTML=rows.map(([u,l,n])=>{const ws=W.filter(w=>inKind(w)&&(!u||w.u===u));const m=ws.filter(mastered).length;const p=ws.length?Math.round(m/ws.length*100):0;
-    return `<button class="unit" data-u="${u}" aria-pressed="${c.unit===u}"><span class="num">${u?(isA&&u===5?'Aa':u):'★'}</span><span><b>${u?(l?esc(l)+': ':'')+esc(n):esc(l)}</b><small>${ws.length} terms · ${m} mastered</small><span class="bar"><i style="width:${p}%"></i></span></span><span class="pct">${ws.length?p+'%':'none'}</span></button>`}).join('');
-  const inUnit=c.unit?W.filter(w=>inKind(w)&&w.u===c.unit):[];
-  const tps=[...new Set(inUnit.map(w=>w.p))].filter(Boolean).sort((a,b)=>a[0]==='c'?+a.slice(1)-+b.slice(1):0);
-  if(c.topic&&!tps.includes(c.topic))c.topic='';
-  $('topicWrap').classList.toggle('hide',!tps.length);$('topicH').textContent=isA?'Topic':'Chapter';
-  $('topics').innerHTML=tps.length?[''].concat(tps).map(t=>{const cnt=inUnit.filter(w=>w.p===t).length;return `<button data-t="${t}" aria-pressed="${c.topic===t}">${t?esc(topicName(t))+(isA?'':` <small>${cnt} word${cnt>1?'s':''}</small>`):(isA?'All topics':'All chapters')}</button>`}).join(''):'';
+    return `<button class="unit" data-u="${u}" aria-pressed="${u?c.units.includes(u):!c.units.length}"><span class="num">${u?(isA&&u===5?'Aa':u):'★'}</span><span><b>${u?(l?esc(l)+': ':'')+esc(n):esc(l)}</b><small>${ws.length} terms · ${m} mastered</small><span class="bar"><i style="width:${p}%"></i></span></span><span class="pct">${ws.length?p+'%':'none'}</span></button>`}).join('');
+  const su=[...c.units].sort((a,b)=>a-b);const groups=su.map(u=>{const ws=W.filter(w=>w.co===S.course&&inKind(w)&&w.u===u);
+    const tps=[...new Set(ws.map(w=>w.p))].filter(Boolean).sort((a,b)=>a[0]==='c'?+a.slice(1)-+b.slice(1):a.localeCompare(b,undefined,{numeric:true}));return{u,ws,tps}}).filter(g=>g.tps.length);
+  c.topics=c.topics.filter(t=>groups.some(g=>g.tps.includes(t)));
+  $('topicWrap').classList.toggle('hide',!groups.length);$('topicH').textContent=isA?'Topics':'Chapters';
+  $('topics').innerHTML=groups.length?`<p class="note">Tap ${isA?'topics':'chapters'} to choose several. If you choose none in a ${isA?'theme':'unit'}, the whole ${isA?'theme':'unit'} is included.${c.topics.length?' <button class="clr" id="tClr">Clear</button>':''}</p>`+groups.map(g=>`${groups.length>1?`<p class="tgh">${esc(isA?(g.u===5?co.units[4]:'Theme '+g.u):'Unit '+g.u)}</p>`:''}<div class="chips">${g.tps.map(t=>{const cnt=g.ws.filter(w=>w.p===t).length;return `<button data-t="${esc(t)}" aria-pressed="${c.topics.includes(t)}">${esc(topicName(t))} <small>${cnt} word${cnt>1?'s':''}</small></button>`}).join('')}</div>`).join(''):'';
   $('hbubble').textContent=greet();$('plc').innerHTML=planetCard();
   const n=pool().length;
   const ml=modeList(),byId=Object.fromEntries(ml.map(m=>[m.id,m]));const due=nbDue().length,inNb=nbCount();
   byId.nb.sub=due?`${due} word${due>1?'s':''} due for review today`:inNb?`${inNb} word${inNb>1?'s':''} waiting. Nothing due today`:'Words you miss come back here after 1, 3 and 7 days';
   const avail={sk:n,def:n,sen:n,qf:n,nb:due,sort:scopeOf(SORTS).length,order:scopeOf(ORDERS).length,odd:scopeOf(ODDS).length,calc:scopeOf(CALCS).length,daily:1,xw:n>=8,ws:n>=8,ana:n,team:n>=8,mill:n>=8,live:n>=8,lg:1,tp:1,wb:n};
-  $('modes').innerHTML=HGROUPS.map(g=>{const items=g.ids.filter(id=>byId[id]);if(!items.length)return '';return `<h2>${g.h}</h2><div class="modes${g.sm?' smg':''}">${items.map(id=>{const m=byId[id];return `<button class="mode${m.wide?' wide':''}${g.sm?' sm':''}" data-m="${m.id}" ${avail[id]?'':'disabled'}><span class="ic"><svg viewBox="0 0 24 24">${m.ic}</svg></span><span><b>${m.name}</b><br><span>${m.sub}</span></span></button>`}).join('')}</div>`}).join('');
+  $('modes').innerHTML=`<p class="selnow">Studying: <b>${esc(label())}</b> · ${n} word${n===1?'':'s'}</p>`+HGROUPS.map(g=>{const items=g.ids.filter(id=>byId[id]);if(!items.length)return '';return `<h2>${g.h}</h2><div class="modes${g.sm?' smg':''}">${items.map(id=>{const m=byId[id];return `<button class="mode${m.wide?' wide':''}${g.sm?' sm':''}" data-m="${m.id}" ${avail[id]?'':'disabled'}><span class="ic"><svg viewBox="0 0 24 24">${m.ic}</svg></span><span><b>${m.name}</b><br><span>${m.sub}</span></span></button>`}).join('')}</div>`}).join('');
   $('emptyMsg').classList.toggle('hide',!!n);
 }
 function renderPick(){
@@ -381,8 +389,8 @@ function renderPick(){
     return `<button class="pickc" data-c="${k}"><span class="pl">${k==='I'?'IGCSE':'A level'}</span><b>${esc(co.name)}</b><small>${ws.length} terms · ${k==='I'?'5 units, subject and general vocabulary':'4 themes plus business communication'}</small><span class="bar"><i style="width:${ws.length?m/ws.length*100:0}%"></i></span></button>`}).join('')}
 function yday(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 $('kinds').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().kind=b.dataset.k;save();renderHome()};
-$('units').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().unit=+b.dataset.u;C().topic='';save();renderHome()};
-$('topics').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().topic=b.dataset.t;save();renderHome()};
+$('units').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=C(),u=+b.dataset.u;if(!u){c.units=[];c.topics=[]}else if(c.units.includes(u)){c.units=c.units.filter(x=>x!==u);c.topics=c.topics.filter(t=>topicUnit(t)!==u)}else c.units.push(u);save();renderHome()};
+$('topics').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=C();if(b.id==='tClr')c.topics=[];else{const t=b.dataset.t;c.topics=c.topics.includes(t)?c.topics.filter(x=>x!==t):c.topics.concat(t)}save();renderHome()};
 $('picks').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.course=b.dataset.c;save();renderHome();show('home')};
 $('swap').onclick=()=>{S.course='';save();renderHome()};
 $('modes').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const m=b.dataset.m;const fn={wb:openWords,lg:openLeague,tp:openTeach,sort:startSort,order:startOrder,odd:startOdd,calc:startCalc,daily:startDaily,xw:startXW,ws:startWS,ana:startAna,team:startTeam,mill:startMill,live:()=>startLive&&startLive()}[m];fn?fn():start(m)};
@@ -420,7 +428,12 @@ function setHint(on,fn){const h=$('hint');h.classList.toggle('hide',L.mode==='qf
 let L=null,tick=null;
 const CHAPTERS=["What is business activity?", "Business objectives", "Sole traders, partnerships, social enterprises and franchises", "Limited companies and multinationals", "Public corporations", "Appropriateness of different forms of ownership", "Classification of businesses", "Decisions on location", "Globalisation", "The importance and growth of multinational companies", "International trade and exchange rates", "Government objectives and policies", "External factors", "Measuring success in business", "Reasons for business failure", "The importance of good communication in business", "Barriers to communication in business", "Recruitment and selection", "Legal controls over employment", "Training", "The importance of motivation in the workplace", "Methods of motivation at work", "Organisation structure and employees", "Departmental functions", "Sources of finance", "Cash flow forecasting", "Costs", "Break-even analysis", "Statement of comprehensive income", "Statement of financial position", "Ratio analysis", "The use of financial documents", "Market research", "The importance of marketing", "Market segmentation", "Product", "Price", "Place", "Promotion", "Economies and diseconomies of scale", "Production and productivity", "Lean production", "Technology in production", "Factors of production", "Quality"];
 const topicName=t=>t[0]==='c'?t.slice(1)+' '+CHAPTERS[+t.slice(1)-1]:(t.includes('.')?t+' ':'')+TOPICS[t];
-const label=()=>{const c=C(),co=CO();if(S.course==='A')return (c.unit?(c.unit===5?co.units[4]:'Theme '+c.unit):'All themes')+(c.topic?' · '+topicName(c.topic):'');return (c.unit?'Unit '+c.unit:'All units')+(c.topic?' · '+topicName(c.topic):'')+' · '+({S:'Subject',G:'General',B:'All'}[c.kind])+' vocabulary'};
+const label=()=>{const c=C(),A=S.course==='A';const kind=A?'':' · '+({S:'Subject',G:'General',B:'All'}[c.kind])+' vocabulary';
+  if(!c.units.length)return (A?'All themes':'All units')+kind;
+  const parts=[...c.units].sort((x,y)=>x-y).map(u=>{const ts=c.topics.filter(t=>topicUnit(t)===u);const un=A?(u===5?CO().units[4]:'Theme '+u):'Unit '+u;
+    if(!ts.length)return un;return (A?ts.map(t=>t.includes('.')?t:TOPICS[t]).join(', '):'Ch. '+ts.map(t=>t.slice(1)).sort((x,y)=>x-y).join(', '))+(c.units.length>1||A?'':' ('+un+')')});
+  if(parts.length===1&&c.topics.length===1){const t=c.topics[0];return (A?(topicUnit(t)===5?'':'Theme '+topicUnit(t)+' · '):'Unit '+topicUnit(t)+' · ')+topicName(t)+kind}
+  return parts.join(' + ')+kind};
 function start(mode){
   const p=shuf(pool());L={mode,log:[],right:0,wrong:0,xp:0,missed:[],seen:new Set(),lives:5,hints:0,xp0:S.xp};
   show('lesson');drawLives();$('timer').classList.toggle('hide',mode!=='qf');
@@ -496,7 +509,7 @@ function finish(out){
   if(L.right>0&&S.last!==d){S.streak=S.last===yday()?S.streak+1:1;S.last=d}
   const bonus=!out&&L.mode!=='qf'?L.lives:0;L.xp+=bonus;if(ON.user)syncLesson(L.mode,L.log.slice(),bonus);
   const before=planetOf(S.xp);S.xp+=L.xp;const after=planetOf(S.xp);let best='';
-  if(L.mode==='qf'){const k=S.course+C().unit+C().kind+C().topic;const pb=S.best[k]||0;if(L.score>pb){S.best[k]=L.score;best=pb?'New personal best!':'First score set!'}else best='Best: '+pb}
+  if(L.mode==='qf'){const k=S.course+C().kind+JSON.stringify([C().units.slice().sort(),C().topics.slice().sort()]);const pb=S.best[k]||0;if(L.score>pb){S.best[k]=L.score;best=pb?'New personal best!':'First score set!'}else best='Best: '+pb}
   save();const acc=L.right+L.wrong?Math.round(L.right/(L.right+L.wrong)*100):0;
   const title=out?'Out of stars!':L.mode==='qf'?L.score+' correct':acc>=90?'Lesson complete!':acc>=60?'Well done!':'Keep practising!';
   const msg=out?'Even the brightest astronomers have cloudy nights. Review the words below and try again!':L.mode==='qf'?(best.startsWith('New')?'A new record! I must write this in my notebook.':'Quick thinking! Can you beat your best?'):acc>=90?'Magnifico! Your knowledge shines like Jupiter.':acc>=60?'Good observing! A few more looks and you will master them.':'Every great discovery takes patience. Let us try again!';
