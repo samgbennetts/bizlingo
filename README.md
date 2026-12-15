@@ -20,17 +20,13 @@ Until school sign-in is switched on, the app works in offline mode: progress is 
 
 The database tables already exist. If a new file is added to `migrations/`, apply it with `npx wrangler d1 migrations apply DB --remote`.
 
-## Switch on Microsoft (Entra ID) sign-in
+## Microsoft (Entra ID) sign-in
 
-1. In the Microsoft Entra admin centre: **App registrations → New registration**.
-   - Name: Bizlingo. Supported account types: **this organisational directory only** (single tenant).
-   - Redirect URI (Web): `https://<your Bizlingo address>/auth/callback`, for example `https://bizlingo.gsedu.sk/auth/callback`.
-2. Under **Certificates & secrets**, create a client secret. Copy its value straight into Cloudflare (next step), not into email or chat.
-3. Cloudflare → the `bizlingo` Worker → **Settings → Variables and Secrets**. Add these as type **Secret**:
-   - `ENTRA_TENANT_ID`: Directory (tenant) ID from the app's Overview page
-   - `ENTRA_CLIENT_ID`: Application (client) ID
-   - `ENTRA_CLIENT_SECRET`: the secret value
-4. In `wrangler.jsonc`, change `"AUTH_MODE": "off"` to `"AUTH_MODE": "entra"`, then commit and push.
+Bizlingo is registered in Microsoft Entra as a **single-page application** (SPA), the same as Salviati, so there is no client secret.
+
+- Redirect URI (type: Single-page application): `https://<Bizlingo address>/auth/callback`, currently `https://bizlingo.samgbennetts.workers.dev/auth/callback`. Add the `bizlingo.gsedu.sk` one when that domain is live.
+- `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID` are in `wrangler.jsonc`. They identify the app and are not secrets.
+- How it works: the browser signs in with Microsoft using PKCE, then sends the ID token to the Worker. The Worker checks Microsoft's signature (the published keys) and checks the audience, tenant, issuer, nonce and expiry before creating a 30-day session cookie. Tokens are not stored.
 
 Only `@gsedu.sk` accounts can sign in. `bennetts@gsedu.sk` becomes administrator on first sign-in. The administrator can make other accounts moderators from the Teacher panel.
 

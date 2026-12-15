@@ -1,6 +1,6 @@
 // Bizlingo Worker: serves the app (static assets) and the /api and /auth routes.
 // Sign-in uses Microsoft Entra ID (school Microsoft 365 accounts) and is switched on
-// by setting AUTH_MODE = "entra" plus the ENTRA_* secrets. Until then the app runs
+// by AUTH_MODE = "entra" plus ENTRA_TENANT_ID and ENTRA_CLIENT_ID. Until then the app runs
 // in offline mode and stores progress only in each browser.
 
 export { LiveRoom } from './live.js';
@@ -86,7 +86,7 @@ function weekStart(day) {
 const monthStart = day => day.slice(0, 8) + '01';
 
 function authEnabled(env) {
-  return env.AUTH_MODE === 'entra' && env.ENTRA_TENANT_ID && env.ENTRA_CLIENT_ID && env.ENTRA_CLIENT_SECRET;
+  return env.AUTH_MODE === 'entra' && env.ENTRA_TENANT_ID && env.ENTRA_CLIENT_ID;
 }
 
 // Same-origin check for every state-changing request (CSRF protection)
@@ -108,6 +108,62 @@ async function currentUser(request, env) {
 }
 
 /* ---------------- Microsoft Entra sign-in ---------------- */
+// Bizlingo is registered in Entra as a single-page application (SPA). The
+// browser redeems the sign-in code with Microsoft (PKCE, no client secret), then
+// hands the ID token to this Worker, which checks Microsoft's signature and the
+// token's claims before creating a session. Tokens are never stored.
+
+let jwksCache = null; // { keys, at }
+async function microsoftKey(tenant, kid) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!jwksCache || attempt === 1 || Date.now() - jwksCache.at > 3600_000) {
+      const r = await fetch(`https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`);
+      if (!r.ok) throw new Error('Could not load Microsoft signing keys');
+      jwksCache = { keys: (await r.json()).keys || [], at: Date.now() };
+    }
+    const jwk = jwksCache.keys.find(k => k.kid === kid);
+    if (jwk) return crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  }
+  return null;
+}
+function b64urlBytes(s) {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+}
+async function verifyIdToken(env, idToken, nonce) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3) return null;
+  let header, claims;
+  try { header = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[0]))); claims = decodeJwtPayload(idToken); } catch { return null; }
+  if (header.alg !== 'RS256' || !header.kid) return null;
+  const key = await microsoftKey(env.ENTRA_TENANT_ID, header.kid);
+  if (!key) return null;
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  const now = Math.floor(Date.now() / 1000);
+  if (!ok || claims.aud !== env.ENTRA_CLIENT_ID || claims.tid !== env.ENTRA_TENANT_ID ||
+      claims.iss !== `https://login.microsoftonline.com/${env.ENTRA_TENANT_ID}/v2.0` || claims.nonce !== nonce ||
+      !(claims.exp > now) || (claims.nbf && claims.nbf > now + 300)) {
+    console.error(JSON.stringify({ msg: 'id token rejected', sig: ok, aud: claims.aud === env.ENTRA_CLIENT_ID, tid: claims.tid === env.ENTRA_TENANT_ID, nonce: claims.nonce === nonce }));
+    return null;
+  }
+  return claims;
+}
+
+const safeJson = v => JSON.stringify(v).replace(/</g, '\\u003c');
+function callbackPage(data) {
+  return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signing in… · Bizlingo</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:700 18px/1.5 system-ui,sans-serif;background:#fbf6f4;color:#2a171b;text-align:center;padding:20px}a{color:#7b1e2e}</style></head>
+<body><p id="m">Signing you in…</p><script>
+(async()=>{const d=${safeJson(data)};history.replaceState(null,'','/auth/callback');
+const fail=t=>{document.getElementById('m').innerHTML=t+'<br><a href="/auth/login">Try again</a>'};
+try{const r=await fetch('https://login.microsoftonline.com/'+d.tenant+'/oauth2/v2.0/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
+ body:new URLSearchParams({client_id:d.clientId,grant_type:'authorization_code',code:d.code,redirect_uri:d.redirectUri,code_verifier:d.verifier,scope:'openid profile email'})});
+ const t=await r.json();if(!t.id_token)return fail('Microsoft sign-in failed.');
+ const s=await fetch('/auth/session',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({state:d.state,id_token:t.id_token})});
+ const j=await s.json().catch(()=>({}));if(!s.ok)return fail(j.error||'Sign-in could not be completed.');location.replace('/');
+}catch(e){fail('Sign-in could not be completed.')}})();
+</script></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
 
 async function handleAuth(request, env, url) {
   if (!authEnabled(env)) return bad('School sign-in is not switched on yet.', 404);
@@ -135,34 +191,24 @@ async function handleAuth(request, env, url) {
     if (url.searchParams.get('error')) return fail('Sign-in was cancelled or refused.');
     const state = url.searchParams.get('state'), code = url.searchParams.get('code');
     if (!state || !code || cookies(request)[STATE_COOKIE] !== state) return fail('Sign-in expired. Please try again.');
-    const saved = await env.DB.prepare(`SELECT verifier, nonce FROM auth_states WHERE state = ? AND created_at > datetime('now','-15 minutes')`).bind(state).first();
-    await env.DB.prepare('DELETE FROM auth_states WHERE state = ?').bind(state).run();
+    const saved = await env.DB.prepare(`SELECT verifier FROM auth_states WHERE state = ? AND created_at > datetime('now','-15 minutes')`).bind(state).first();
     if (!saved) return fail('Sign-in expired. Please try again.');
+    return callbackPage({ code, state, verifier: saved.verifier, tenant, clientId: env.ENTRA_CLIENT_ID, redirectUri });
+  }
 
-    const tokenRes = await fetch(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: env.ENTRA_CLIENT_ID, client_secret: env.ENTRA_CLIENT_SECRET, grant_type: 'authorization_code',
-        code, redirect_uri: redirectUri, code_verifier: saved.verifier, scope: 'openid profile email',
-      }),
-    });
-    if (!tokenRes.ok) {
-      console.error(JSON.stringify({ msg: 'token exchange failed', status: tokenRes.status }));
-      return fail('Microsoft sign-in failed. Please try again.');
-    }
-    const tokens = await tokenRes.json();
-    // The ID token comes straight from Microsoft's token endpoint over TLS, using our
-    // client secret, so its claims are trusted; we still check who it is for and from.
-    const c = decodeJwtPayload(tokens.id_token || '');
-    const now = Math.floor(Date.now() / 1000);
-    if (c.aud !== env.ENTRA_CLIENT_ID || c.tid !== tenant || c.iss !== `https://login.microsoftonline.com/${tenant}/v2.0` || c.nonce !== saved.nonce || !(c.exp > now)) {
-      console.error(JSON.stringify({ msg: 'id token rejected', aud: c.aud === env.ENTRA_CLIENT_ID, tid: c.tid === tenant, nonce: c.nonce === saved.nonce }));
-      return fail('Microsoft sign-in could not be verified.');
-    }
+  if (url.pathname === '/auth/session' && request.method === 'POST') {
+    if (!sameOrigin(request, url)) return bad('Forbidden', 403);
+    const body = await readJson(request);
+    const state = body && String(body.state || '');
+    if (!state || cookies(request)[STATE_COOKIE] !== state) return bad('Sign-in expired. Please try again.', 400);
+    const saved = await env.DB.prepare(`SELECT nonce FROM auth_states WHERE state = ? AND created_at > datetime('now','-15 minutes')`).bind(state).first();
+    await env.DB.prepare('DELETE FROM auth_states WHERE state = ?').bind(state).run();
+    if (!saved) return bad('Sign-in expired. Please try again.', 400);
+    const c = await verifyIdToken(env, body.id_token, saved.nonce);
+    if (!c) return bad('Microsoft sign-in could not be verified.', 401);
     const email = String(c.email || c.preferred_username || '').toLowerCase().trim();
     const domain = String(env.ALLOWED_DOMAIN || 'gsedu.sk').toLowerCase();
-    if (!email.endsWith('@' + domain)) return fail(`Please sign in with your @${domain} school account.`);
+    if (!email.endsWith('@' + domain)) return bad(`Please sign in with your @${domain} school account.`, 403);
 
     const isAdmin = email === String(env.ADMIN_EMAIL || '').toLowerCase();
     await env.DB.prepare(
@@ -177,10 +223,10 @@ async function handleAuth(request, env, url) {
       env.DB.prepare(`INSERT OR IGNORE INTO user_stats (user_id) VALUES (?)`).bind(user.id),
     ]);
     console.log(JSON.stringify({ msg: 'sign-in', user: user.id }));
-    const h = new Headers({ location: '/' });
+    const h = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
     h.append('set-cookie', cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400));
     h.append('set-cookie', cookie(STATE_COOKIE, '', 0));
-    return new Response(null, { status: 302, headers: h });
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: h });
   }
 
   if (url.pathname === '/auth/logout' && request.method === 'POST') {

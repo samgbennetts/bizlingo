@@ -15,14 +15,17 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url));
 const privacy = readFileSync(new URL('../public/privacy.html', import.meta.url));
 const env = { DB, ASSETS: { fetch: async r => new Response(new URL(r.url).pathname === '/privacy.html' ? privacy : html, { headers: { 'content-type': 'text/html' } }) },
   AUTH_MODE: process.env.AUTH_MODE || 'entra', ALLOWED_DOMAIN: 'gsedu.sk', ADMIN_EMAIL: 'bennetts@gsedu.sk',
-  LIVE, ENTRA_TENANT_ID: 't1', ENTRA_CLIENT_ID: 'c1', ENTRA_CLIENT_SECRET: 's1' };
-globalThis.fetch = async (url, init) => {
-  const code = new URLSearchParams(init.body).get('code');
-  const { nonce, email } = JSON.parse(Buffer.from(code, 'base64url').toString());
-  const b = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-  return new Response(JSON.stringify({ id_token: 'h.' + b({ aud: 'c1', tid: 't1', iss: 'https://login.microsoftonline.com/t1/v2.0', nonce, exp: Date.now() / 1000 + 600, preferred_username: email }) + '.s' }));
-};
+  LIVE, ENTRA_TENANT_ID: 't1', ENTRA_CLIENT_ID: 'c1' };
+// Fake Microsoft: signs ID tokens with a local key and serves the public key as JWKS
+const { generateKeyPairSync, createSign } = await import('node:crypto');
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1' };
+const b64j = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const testToken = (nonce, email) => { const h = b64j({ alg: 'RS256', kid: 'k1' }), p = b64j({ aud: 'c1', tid: 't1', iss: 'https://login.microsoftonline.com/t1/v2.0', nonce, exp: Date.now() / 1000 + 600, preferred_username: email });
+  return h + '.' + p + '.' + createSign('RSA-SHA256').update(h + '.' + p).sign(privateKey).toString('base64url'); };
+globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }));
 const server = http.createServer(async (req, res) => {
+  if (req.url.startsWith('/__test/token')) { const q = new URL('http://x' + req.url).searchParams; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id_token: testToken(q.get('nonce'), q.get('email')) })); return; }
   const chunks = []; for await (const c of req) chunks.push(c);
   const r = await worker.fetch(new Request('http://localhost:8787' + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual' }), env, {});
   const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });

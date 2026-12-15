@@ -27,13 +27,15 @@
     "LiveRoom": { "type": "durable-object", "storage": "sqlite" }
   },
   "vars": {
-    // "entra" = Microsoft sign-in. It only takes effect once all three ENTRA_* secrets are set
+    // "entra" = Microsoft sign-in with the school account
     "AUTH_MODE": "entra",
     "ALLOWED_DOMAIN": "gsedu.sk",
-    "ADMIN_EMAIL": "bennetts@gsedu.sk"
+    "ADMIN_EMAIL": "bennetts@gsedu.sk",
+    // Microsoft Entra app registration "Bizlingo" (single-page application, no client secret).
+    // These IDs identify the app and the school's directory; they are not secrets.
+    "ENTRA_TENANT_ID": "6fc714e8-eecf-4868-9380-a90c4e64a0b9",
+    "ENTRA_CLIENT_ID": "cfc5c863-c25b-4c47-88e1-821519b60f2d"
   },
-  // Secrets (set in the dashboard, never in this file):
-  // ENTRA_TENANT_ID, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

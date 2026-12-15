@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const ORIGIN = 'https://bizlingo.example';
 const DB = makeD1(new URL('../migrations/0001_init.sql', import.meta.url).pathname);
 const env = { DB, ASSETS: { fetch: async () => new Response('<html>app</html>') }, AUTH_MODE: 'off', ALLOWED_DOMAIN: 'gsedu.sk', ADMIN_EMAIL: 'bennetts@gsedu.sk',
-  ENTRA_TENANT_ID: 'tenant-123', ENTRA_CLIENT_ID: 'client-abc', ENTRA_CLIENT_SECRET: 'shh' };
+  ENTRA_TENANT_ID: 'tenant-123', ENTRA_CLIENT_ID: 'client-abc',  };
 const call = async (path, { method = 'GET', body, cookie, origin } = {}) => {
   const h = new Headers(); if (cookie) h.set('cookie', cookie); if (body) h.set('content-type', 'application/json'); if (origin) h.set('origin', origin);
   else if (method !== 'GET') h.set('origin', ORIGIN);
@@ -21,32 +21,50 @@ ok((await call('/auth/login')).status === 404, 'login disabled when off');
 // 2. Entra on, with mocked Microsoft token endpoint
 env.AUTH_MODE = 'entra';
 let nextEmail = '';
+// A fake Microsoft: an RSA key pair that signs ID tokens, and its public key served as JWKS
+const { generateKeyPairSync, createSign } = await import('node:crypto');
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1' };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-globalThis.fetch = async (url, init) => {
-  assert.match(String(url), /login\.microsoftonline\.com\/tenant-123\/oauth2\/v2\.0\/token/);
-  const p = new URLSearchParams(init.body);
-  assert.equal(p.get('client_secret'), 'shh'); assert.ok(p.get('code_verifier'));
-  const nonce = globalThis.__nonce;
-  return new Response(JSON.stringify({ id_token: 'x.' + b64({ aud: 'client-abc', tid: 'tenant-123', iss: 'https://login.microsoftonline.com/tenant-123/v2.0', nonce, exp: Math.floor(Date.now()/1000)+600, preferred_username: nextEmail }) + '.sig' }), { status: 200 });
+function signToken(claims, key = privateKey) {
+  const h = b64({ alg: 'RS256', kid: 'k1', typ: 'JWT' }), p = b64(claims);
+  return h + '.' + p + '.' + createSign('RSA-SHA256').update(h + '.' + p).sign(key).toString('base64url');
+}
+globalThis.fetch = async url => {
+  assert.match(String(url), /login\.microsoftonline\.com\/tenant-123\/discovery\/v2\.0\/keys/);
+  return new Response(JSON.stringify({ keys: [jwk] }));
 };
-async function signIn(email) {
+const claimsFor = (nonce, extra = {}) => ({ aud: 'client-abc', tid: 'tenant-123', iss: 'https://login.microsoftonline.com/tenant-123/v2.0', nonce, exp: Math.floor(Date.now() / 1000) + 600, preferred_username: nextEmail, ...extra });
+async function signIn(email, tamper) {
   nextEmail = email;
   const r = await call('/auth/login');
   ok(r.status === 302, 'login redirects');
   const loc = new URL(r.headers.get('location'));
-  ok(loc.hostname === 'login.microsoftonline.com' && loc.searchParams.get('code_challenge_method') === 'S256', 'pkce');
-  const state = loc.searchParams.get('state'); globalThis.__nonce = loc.searchParams.get('nonce');
+  ok(loc.hostname === 'login.microsoftonline.com' && loc.searchParams.get('code_challenge_method') === 'S256' && !loc.searchParams.has('client_secret'), 'pkce, no secret');
+  const state = loc.searchParams.get('state'), nonce = loc.searchParams.get('nonce');
   const cb = await call(`/auth/callback?code=abc&state=${state}`, { cookie: `bz_state=${state}` });
-  const loc2 = cb.headers.get('location');
-  const sess = (cb.headers.getSetCookie?.() || [cb.headers.get('set-cookie')]).join(';').match(/bz_session=([^;]+)/);
-  return { loc: loc2, cookie: sess && sess[1] ? `bz_session=${sess[1]}` : null };
+  const page = await cb.text();
+  ok(cb.status === 200 && page.includes('oauth2/v2.0/token') && page.includes('"code":"abc"'), 'callback page redeems code in browser');
+  const token = tamper ? tamper(nonce) : signToken(claimsFor(nonce));
+  const sr = await call('/auth/session', { method: 'POST', body: { state, id_token: token }, cookie: `bz_state=${state}` });
+  const sess = (sr.headers.getSetCookie?.() || []).join(';').match(/bz_session=([^;]+)/);
+  return { status: sr.status, loc: sr.status === 200 ? '/' : 'signin_error', cookie: sess && sess[1] ? `bz_session=${sess[1]}` : null };
 }
+// forged or mismatched tokens are rejected
+{ const { privateKey: evil } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  ok((await signIn('x@gsedu.sk', n => signToken(claimsFor(n), evil))).status === 401, 'forged signature rejected');
+  ok((await signIn('x@gsedu.sk', n => signToken(claimsFor('wrong-nonce')))).status === 401, 'nonce checked');
+  ok((await signIn('x@gsedu.sk', n => signToken(claimsFor(n, { aud: 'other-app' })))).status === 401, 'audience checked');
+  ok((await signIn('x@gsedu.sk', n => signToken(claimsFor(n, { tid: 'other-tenant', iss: 'https://login.microsoftonline.com/other-tenant/v2.0' })))).status === 401, 'tenant checked');
+  ok((await signIn('x@gsedu.sk', n => signToken(claimsFor(n, { exp: 1 })))).status === 401, 'expiry checked');
+  ok(DB.raw.prepare("SELECT COUNT(*) c FROM users WHERE email='x@gsedu.sk'").get().c === 0, 'no account from bad tokens'); }
 // wrong state rejected
 { const r = await call('/auth/login'); const st = new URL(r.headers.get('location')).searchParams.get('state');
-  const cb = await call(`/auth/callback?code=abc&state=${st}`, { cookie: 'bz_state=other' }); ok(cb.headers.get('location').includes('signin_error'), 'state mismatch'); }
+  const cb = await call(`/auth/callback?code=abc&state=${st}`, { cookie: 'bz_state=other' }); ok(cb.headers.get('location').includes('signin_error'), 'state mismatch');
+  ok((await call('/auth/session', { method: 'POST', body: { state: st, id_token: 'x' }, cookie: 'bz_state=other' })).status === 400, 'session needs matching state'); }
 // outside domain rejected
-{ const s = await signIn('someone@gmail.com'); ok(s.loc.includes('signin_error') && !s.cookie, 'domain enforced'); }
-const admin = await signIn('Bennetts@gsedu.sk'); ok(admin.loc === '/' && admin.cookie, 'admin signed in');
+{ const s = await signIn('someone@gmail.com'); ok(s.status === 403 && !s.cookie, 'domain enforced'); }
+const admin = await signIn('Bennetts@gsedu.sk'); ok(admin.status === 200 && admin.cookie, 'admin signed in');
 const st1 = await signIn('jana.novak@gsedu.sk');
 const st2 = await signIn('peter.k@gsedu.sk');
 
