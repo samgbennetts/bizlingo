@@ -12,7 +12,8 @@ const LIVE = { getByName(name) { if (!rooms.has(name)) { const ctx = makeCtx(); 
   return { fetch: (r, init) => room.fetch(typeof r === 'string' ? new Request(r, init) : r), room }; } };
 const DB = makeD1(new URL('../migrations/0001_init.sql', import.meta.url).pathname);
 const html = readFileSync(new URL('../public/index.html', import.meta.url));
-const env = { DB, ASSETS: { fetch: async () => new Response(html, { headers: { 'content-type': 'text/html' } }) },
+const privacy = readFileSync(new URL('../public/privacy.html', import.meta.url));
+const env = { DB, ASSETS: { fetch: async r => new Response(new URL(r.url).pathname === '/privacy.html' ? privacy : html, { headers: { 'content-type': 'text/html' } }) },
   AUTH_MODE: process.env.AUTH_MODE || 'entra', ALLOWED_DOMAIN: 'gsedu.sk', ADMIN_EMAIL: 'bennetts@gsedu.sk',
   LIVE, ENTRA_TENANT_ID: 't1', ENTRA_CLIENT_ID: 'c1', ENTRA_CLIENT_SECRET: 's1' };
 globalThis.fetch = async (url, init) => {

@@ -217,9 +217,9 @@ async function handleApi(request, env, url) {
     if (!user) return json({ authEnabled: !!authEnabled(env), user: null });
     return json({ authEnabled: true, user: { id: user.id, username: user.username, role: user.role, email: user.email, hideFromLeagues: !!user.hide_from_leagues } });
   }
-  if (p === '/api/leaderboard' && m === 'GET') return leaderboard(env, url, user);
 
   if (!user) return bad('Please sign in.', 401);
+  if (p === '/api/leaderboard' && m === 'GET') return leaderboard(env, url, user);
 
   if (p === '/api/me/username' && m === 'POST') return setUsername(env, user, await readJson(request), user.id);
   if (p === '/api/me/settings' && m === 'POST') {
@@ -243,6 +243,8 @@ async function handleApi(request, env, url) {
     if (user.role !== 'admin') return bad('Administrator only.', 403);
     const mm = p.match(/^\/api\/admin\/users\/(\d+)\/role$/);
     if (mm && m === 'POST') return setRole(env, user, +mm[1], await readJson(request));
+    const md = p.match(/^\/api\/admin\/users\/(\d+)\/delete$/);
+    if (md && m === 'POST') return deleteUser(env, user, +md[1]);
   }
   return bad('Not found', 404);
 }
@@ -426,4 +428,20 @@ async function liveNew(env, body) {
     }
   }
   return bad('Could not create a game. Please try again.', 503);
+}
+
+// Deletes an account and everything stored about it (used when a pupil leaves,
+// or on a deletion request). The audit log keeps only the account number.
+async function deleteUser(env, actor, id) {
+  if (id === actor.id) return bad('You cannot delete your own account here.');
+  const target = await env.DB.prepare('SELECT id, role FROM users WHERE id = ?').bind(id).first();
+  if (!target) return bad('User not found.', 404);
+  if (target.role === 'admin') return bad('The administrator account cannot be deleted here.');
+  await env.DB.batch([
+    ...['sessions', 'answers', 'daily_xp', 'user_stats', 'term_progress'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(id)),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
+    env.DB.prepare(`INSERT INTO audit_log (actor_id, action, target_id, detail) VALUES (?, 'delete', ?, '')`).bind(actor.id, id),
+  ]);
+  console.log(JSON.stringify({ msg: 'account deleted', actor: actor.id, target: id }));
+  return json({ ok: true });
 }

@@ -15,6 +15,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.45 Nunito,ui-rounded,"Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:var(--m);font-weight:800}
 .wrap{max-width:640px;margin:0 auto;padding:0 16px}
 .btn{display:block;width:100%;min-height:52px;border-radius:16px;background:var(--m);color:#fff;font-weight:900;font-size:17px;letter-spacing:.02em;box-shadow:0 5px 0 var(--md);transition:transform .08s}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--md)}.btn[disabled]{background:var(--line);color:var(--mut);box-shadow:0 5px 0 var(--line);cursor:default}
@@ -98,20 +99,21 @@ h2{font-size:15px;font-weight:900;color:var(--mut);margin:22px 0 10px}
 .tphead b{font-size:22px;font-weight:900}.tphead small{display:block;color:var(--mut);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
 .dbars{display:flex;align-items:flex-end;gap:3px;height:90px;border-bottom:2px solid var(--line)}.dbars span{flex:1;height:100%;display:flex;align-items:flex-end}.dbars i{display:block;width:100%;background:var(--gold);border-radius:4px 4px 0 0}
 .ubar{margin-bottom:12px}.ubar span:first-child{font-weight:800;font-size:15px}.ubar small{color:var(--mut);font-size:13px}
+.btn.danger{margin-top:14px;background:var(--card);color:var(--bad);border:2px solid var(--bad);box-shadow:0 5px 0 var(--bad)}.btn.danger.arm{background:var(--bad);color:#fff}
 .tpform{display:flex;gap:8px}.tpform .search{margin:0;flex:1;width:auto}.tpform .swap{flex:none}
 @media(max-width:420px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.tprow{grid-template-columns:minmax(0,1fr) auto}.tprow .tpn:last-child{display:none}}
 </style>
 <main id="signin" class="wrap gate hide">
   <div class="gal"><img src="data:," data-gal alt="Galileo"></div>
   <div class="bubble">Buongiorno! Sign in and your progress will follow you on any device.</div>
-  <h1>Welcome to Bizlingo</h1><p>Use your Galileo School Microsoft account (@gsedu.sk).</p>
+  <h1>Welcome to Bizlingo</h1><p>Use your Galileo School Microsoft account (@gsedu.sk). <a href="/privacy.html">How we use your data</a></p>
   <p class="err hide" id="signErr" role="alert"></p>
   <a class="btn msbtn" href="/auth/login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f25022" d="M2 2h9.5v9.5H2z"/><path fill="#7fba00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00a4ef" d="M2 12.5h9.5V22H2z"/><path fill="#ffb900" d="M12.5 12.5H22V22h-9.5z"/></svg>Sign in with school account</a>
 </main>
 <main id="uname" class="wrap gate hide">
   <div class="gal"><img src="data:," data-gal alt="Galileo"></div>
   <div class="bubble">Every explorer needs a name! This is what classmates will see on the league tables.</div>
-  <h1>Choose your username</h1><p>3 to 20 letters, numbers, dots, dashes or underscores. Please don't use your full real name.</p>
+  <h1>Choose your username</h1><p>3 to 20 letters, numbers, dots, dashes or underscores. Please don't use your full real name. Classmates see it on the league tables. <a href="/privacy.html">Privacy policy</a></p>
   <form id="unForm"><label for="unInput">Username</label><input class="search" id="unInput" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="err" id="unErr" role="alert"></p><button class="btn" id="unBtn">Save and start</button></form>
 </main>
 <main id="league" class="wrap wl hide">
@@ -205,7 +207,7 @@ h2{font-size:15px;font-weight:900;color:var(--mut);margin:22px 0 10px}
   <div id="topicWrap" class="hide"><h2 id="topicH">Topic</h2><div id="topics"></div></div>
   <div class="modes" id="modes"></div>
   <div id="emptyMsg" class="empty hide">No words match this choice. Unit 3 has no general vocabulary in the book, so choose subject vocabulary or add another unit.</div>
-  <p class="foot" id="foot"></p>
+  <p class="foot"><span id="foot"></span> <a href="/privacy.html">Privacy policy</a></p>
 </main>
 
 <style>
@@ -601,8 +603,10 @@ async function openUser(id){$('tpListWrap').classList.add('hide');const el=$('tp
     <h2>Words mastered by unit</h2>${units.length?units.map(g=>`<div class="ubar"><span>${esc(uname(g))}</span><span class="bar"><i style="width:${g.m/g.total*100}%"></i></span><small>${g.m} of ${g.total} mastered · ${g.seen} practised</small></div>`).join(''):'<p class="empty">Nothing practised yet.</p>'}
     ${weak.length?`<h2>Most-missed words</h2><div class="review">${weak.map(t=>{const w=W[t.term_id];return `<div class="rv"><b>${esc(w.t)}</b> · ${esc(w.sk)}<i>Missed ${Number(t.wrong)} of ${Number(t.seen)} times</i></div>`}).join('')}</div>`:''}
     <h2>Manage</h2><form class="tpform" id="rnForm"><input class="search" id="rnInput" maxlength="20" value="${esc(u.username||'')}" aria-label="New username"><button class="swap">Rename</button></form><p class="err" id="rnErr"></p>
-    ${isAdmin()&&u.role!=='admin'?`<button class="btn" id="roleBtn">${u.role==='moderator'?'Remove moderator role':'Make moderator'}</button>`:''}`;
+    ${isAdmin()&&u.role!=='admin'?`<button class="btn" id="roleBtn">${u.role==='moderator'?'Remove moderator role':'Make moderator'}</button><button class="btn danger" id="delBtn">Delete account and all data</button><p class="note">Use this when a pupil leaves the school or asks for their data to be deleted. It cannot be undone.</p>`:''}`;
     $('rnForm').onsubmit=async e=>{e.preventDefault();try{await api(`/api/mod/users/${id}/username`,{body:{username:$('rnInput').value.trim()}});openUser(id)}catch(err){$('rnErr').textContent=err.message}};
+    if($('delBtn'))$('delBtn').onclick=async()=>{const b=$('delBtn');if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to delete '+(u.username||u.email)+' permanently';return}
+      try{await api(`/api/admin/users/${id}/delete`,{body:{}});$('tpDetail').classList.add('hide');$('tpListWrap').classList.remove('hide');loadUsers()}catch(err){$('rnErr').textContent=err.message}};
     if($('roleBtn'))$('roleBtn').onclick=async()=>{try{await api(`/api/admin/users/${id}/role`,{body:{role:u.role==='moderator'?'student':'moderator'}});openUser(id)}catch(err){$('rnErr').textContent=err.message}};
   }catch(e){el.innerHTML=`<p class="empty">${esc(e.message)}</p>`}}
 

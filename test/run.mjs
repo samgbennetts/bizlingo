@@ -92,12 +92,13 @@ r = await j(await call('/api/answers', { method: 'POST', cookie: st1.cookie, bod
 ok(r.data.streak === 5 && r.data.xp === 2, 'streak continues ' + JSON.stringify(r.data));
 
 // 7. Leaderboards: public, usernames only
-const lb = (await j(await call('/api/leaderboard?board=week'))).data;
+ok((await call('/api/leaderboard?board=week')).status === 401, 'leagues need sign-in');
+const lb = (await j(await call('/api/leaderboard?board=week', { cookie: st1.cookie }))).data;
 ok(lb.rows.length === 2 && lb.rows[0].username === 'PeterK' && !JSON.stringify(lb).includes('@'), 'weekly league, no emails ' + JSON.stringify(lb.rows));
 const ls = (await j(await call('/api/leaderboard?board=streak', { cookie: st1.cookie }))).data;
 ok(ls.rows[0].username === 'StarJana' && ls.rows[0].value === 5 && ls.rows[0].me, 'streak league');
 await call('/api/me/settings', { method: 'POST', cookie: st2.cookie, body: { hideFromLeagues: true } });
-ok((await j(await call('/api/leaderboard?board=month'))).data.rows.every(x => x.username !== 'PeterK'), 'hide from leagues');
+ok((await j(await call('/api/leaderboard?board=month', { cookie: st1.cookie }))).data.rows.every(x => x.username !== 'PeterK'), 'hide from leagues');
 
 // 8. Roles
 ok((await call('/api/mod/users', { cookie: st1.cookie })).status === 403, 'student blocked from mod');
@@ -114,6 +115,15 @@ ok((await call(`/api/admin/users/${janaId}/role`, { method: 'POST', cookie: st2.
 ok((await call(`/api/mod/users/${janaId}/username`, { method: 'POST', cookie: st2.cookie, body: { username: 'Jana_N' } })).status === 200, 'moderator renames');
 ok(DB.raw.prepare('SELECT COUNT(*) c FROM audit_log').get().c === 2, 'audit log');
 
+
+// 8b. Deleting an account removes all its data
+ok((await call(`/api/admin/users/${janaId}/delete`, { method: 'POST', cookie: st2.cookie })).status === 403, 'moderator cannot delete');
+ok((await call(`/api/admin/users/${adminId}/delete`, { method: 'POST', cookie: admin.cookie })).status === 400, 'admin cannot delete self');
+const extra = await signIn('leaver@gsedu.sk'); await call('/api/answers', { method: 'POST', cookie: extra.cookie, body: { course: 'I', mode: 'def', answers: [{ term: 1, ok: true }] } });
+const leaverId = DB.raw.prepare("SELECT id FROM users WHERE email='leaver@gsedu.sk'").get().id;
+ok((await call(`/api/admin/users/${leaverId}/delete`, { method: 'POST', cookie: admin.cookie })).status === 200, 'admin deletes');
+ok(['users','answers','daily_xp','user_stats','term_progress','sessions'].every(tb => DB.raw.prepare(`SELECT COUNT(*) c FROM ${tb} WHERE ${tb === 'users' ? 'id' : 'user_id'} = ?`).get(leaverId).c === 0), 'all data gone');
+ok((await j(await call('/api/me', { cookie: extra.cookie }))).data.user === null, 'deleted user signed out');
 // 9. Logout
 ok((await call('/auth/logout', { method: 'POST', cookie: st1.cookie })).status === 200, 'logout');
 ok((await j(await call('/api/me', { cookie: st1.cookie }))).data.user === null, 'session ended');
