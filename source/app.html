@@ -320,6 +320,9 @@ h2{font-size:15px;font-weight:900;color:var(--mut);margin:22px 0 10px}
 const RAW=__DATA__;
 const COURSE={I:{name:'IGCSE Business',full:'Pearson Edexcel International GCSE Business',unit:'Unit',units:["Business activity and influences on business","People in business","Business finance","Marketing","Business operations"],src:'Terms and definitions from the Pearson Edexcel International GCSE (9–1) Business Student Book.'},
  A:{name:'International A level Business Studies',full:'A level Business',unit:'Theme',units:["Marketing and people","Managing business activities","Business decisions and strategy","Global business","Business communication"],src:'Themes 1–4: Pearson Edexcel AS/A Level Business key terms (v2.0). Business communication: vocabulary from Business English Communication: Advanced Skills (Marc Roche), with Bizlingo definitions.'}};
+COURSE.E={name:'AS Level Economics',tag:'AS Economics',blurb:'2 units, 40 chapters',hero:'AS Level Economics key terms, one quick lesson at a time',unit:'Unit',units:['Markets in action','Macroeconomic performance and policy'],src:'Pearson Edexcel International AS Level Economics Student Book 1 (Hewison and Joad): subject vocabulary from each chapter, with Bizlingo Slovak translations and example sentences.'};
+COURSE.I.tag='IGCSE';COURSE.I.blurb='5 units, subject and general vocabulary';COURSE.I.kinds=true;COURSE.I.hero='IGCSE Business vocabulary, one quick lesson at a time';
+COURSE.A.tag='A level';COURSE.A.blurb='4 themes plus business communication';COURSE.A.hero='A level Business key terms, one quick lesson at a time';
 const TOPICS={'1.1':'Meeting customer needs','1.2':'The market','1.3':'Marketing mix and strategy','1.4':'Managing people','1.5':'Entrepreneurs and leaders','2.1':'Raising finance','2.2':'Financial planning','2.3':'Managing finance','2.4':'Resource management','2.5':'External influences','3.1':'Business objectives and strategy','3.2':'Business growth','3.3':'Decision-making techniques','3.4':'Influences on business decisions','3.5':'Assessing competitiveness','3.6':'Managing change','4.1':'Globalisation','4.2':'Global markets and expansion','4.3':'Global marketing','4.4':'Global industries and companies',ab:'Abbreviations',jt:'Job titles and degrees',jg:'Jargon and plain English',pv:'Power verbs',lk:'Linking and usage',pp:'Persuasive phrases'};
 const W=RAW.map((r,i)=>({id:i,co:r[0],u:r[1],k:r[2],p:r[3]||(r[0]==='I'?'c'+String(r[6]).replace(/\D/g,''):''),t:r[4],d:r[5],c:r[6],sk:r[7],a:r[8],s:r[9]}));
 const $=id=>document.getElementById(id);
@@ -329,8 +332,8 @@ const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 let S={xp:0,streak:0,last:'',course:'',st:{},sound:true,m:{},best:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bizlingo')||'{}'))}catch(e){}
-if(!S.st.I)S.st.I={kind:S.kind||'S',unit:S.unit||0,topic:''};if(!S.st.A)S.st.A={kind:'B',unit:0,topic:''};
-for(const k of ['I','A']){const s=S.st[k];if(!Array.isArray(s.units)){s.units=s.unit?[s.unit]:[];s.topics=s.topic?[s.topic]:[]}delete s.unit;delete s.topic}
+if(!S.st.I)S.st.I={kind:S.kind||'S',unit:S.unit||0,topic:''};if(!S.st.A)S.st.A={kind:'B',unit:0,topic:''};if(!S.st.E)S.st.E={kind:'B',units:[],topics:[]};
+for(const k of ['I','A','E']){const s=S.st[k];if(!Array.isArray(s.units)){s.units=s.unit?[s.unit]:[];s.topics=s.topic?[s.topic]:[]}delete s.unit;delete s.topic}
 const C=()=>S.st[S.course||'I'];const CO=()=>COURSE[S.course||'I'];
 const save=()=>{try{localStorage.setItem('bizlingo',JSON.stringify(S))}catch(e){}};
 
@@ -341,7 +344,7 @@ const sndIcon=()=>{$('snd').innerHTML=S.sound?'<svg viewBox="0 0 24 24" fill="no
 $('snd').onclick=()=>{S.sound=!S.sound;save();sndIcon()};
 
 /* pools */
-const inKind=w=>w.co===S.course&&(S.course==='A'||C().kind==='B'||w.k===C().kind);
+const inKind=w=>w.co===S.course&&(!CO().kinds||C().kind==='B'||w.k===C().kind);
 const TU={};for(const w of W)if(w.p)TU[w.co+w.p]=w.u;
 const topicUnit=t=>TU[S.course+t];
 // A word is in the selection when its unit is selected (or no unit is), and, if any chapters/topics
@@ -367,8 +370,8 @@ function renderHome(){
   $('streak').textContent=(S.last===today()||S.last===yday())?S.streak:0;
   if(!S.course){show('pick');renderPick();return}
   const c=C(),co=CO(),isA=S.course==='A';
-  $('course').textContent=co.name;$('heroP').textContent=isA?'A level Business key terms, one quick lesson at a time':'IGCSE Business vocabulary, one quick lesson at a time';
-  $('kindWrap').classList.toggle('hide',isA);$('unitH').textContent=isA?'Theme':'Unit';$('foot').textContent=co.src+' Progress is saved on this device only.';
+  $('course').textContent=co.name;$('heroP').textContent=co.hero;
+  $('kindWrap').classList.toggle('hide',!co.kinds);$('unitH').textContent=isA?'Theme':'Unit';$('foot').textContent=co.src+' Progress is saved on this device only.';
   $('kinds').innerHTML=[['S','Subject'],['G','General'],['B','Both']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${c.kind===k}">${l}</button>`).join('');
   const rows=[[0,isA?'All themes':'All units','']].concat(co.units.map((n,i)=>[i+1,isA&&i===4?'':co.unit+' '+(i+1),n]));
   $('units').innerHTML=rows.map(([u,l,n])=>{const ws=W.filter(w=>inKind(w)&&(!u||w.u===u));const m=ws.filter(mastered).length;const p=ws.length?Math.round(m/ws.length*100):0;
@@ -387,8 +390,8 @@ function renderHome(){
   $('emptyMsg').classList.toggle('hide',!!n);
 }
 function renderPick(){
-  $('picks').innerHTML=['I','A'].map(k=>{const co=COURSE[k];const ws=W.filter(w=>w.co===k);const m=ws.filter(mastered).length;
-    return `<button class="pickc" data-c="${k}"><span class="pl">${k==='I'?'IGCSE':'A level'}</span><b>${esc(co.name)}</b><small>${ws.length} terms · ${k==='I'?'5 units, subject and general vocabulary':'4 themes plus business communication'}</small><span class="bar"><i style="width:${ws.length?m/ws.length*100:0}%"></i></span></button>`}).join('')}
+  $('picks').innerHTML=['I','A','E'].map(k=>{const co=COURSE[k];const ws=W.filter(w=>w.co===k);const m=ws.filter(mastered).length;
+    return `<button class="pickc" data-c="${k}"><span class="pl">${esc(co.tag)}</span><b>${esc(co.name)}</b><small>${ws.length} terms · ${esc(co.blurb)}</small><span class="bar"><i style="width:${ws.length?m/ws.length*100:0}%"></i></span></button>`}).join('')}
 function yday(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 $('kinds').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().kind=b.dataset.k;save();renderHome()};
 $('units').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=C(),u=+b.dataset.u;if(!u){c.units=[];c.topics=[]}else if(c.units.includes(u)){c.units=c.units.filter(x=>x!==u);c.topics=c.topics.filter(t=>topicUnit(t)!==u)}else c.units.push(u);save();renderHome()};
@@ -416,7 +419,7 @@ function planetSVG(p){const i='p'+(pid++);
 function planetCard(){const p=planetOf(S.xp),n=PLANETS[PLANETS.indexOf(p)+1];
   return `<div class="pv">${planetSVG(p)}</div><div style="flex:1"><small>Your world</small><b>${p.n}</b><small>${n?`${n.x-S.xp} XP to reach ${n.n}`:'You have explored every planet!'}</small>${n?`<span class="bar"><i style="width:${(S.xp-p.x)/(n.x-p.x)*100}%"></i></span>`:''}</div>`}
 function greet(){const hr=new Date().getHours();const hi=hr<12?'Buongiorno!':hr<18?'Buon pomeriggio!':'Buonasera!';
-  return S.xp?`${hi} Shall we explore more words today?`:`${hi} I'm Galileo. Let's discover some business words together.`}
+  return S.xp?`${hi} Shall we explore more words today?`:`${hi} I'm Galileo. Let's discover some ${S.course==='E'?'economics':'business'} words together.`}
 function say(t,mood){$('bubble').textContent=t;const b=$('bubble');b.style.animation='none';void b.offsetWidth;b.style.animation='';const g=$('gal');g.classList.remove('happy','sad');void g.offsetWidth;if(mood)g.classList.add(mood)}
 function burst(el){const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
   for(let i=0;i<9;i++){const s=document.createElement('span');s.className='spark';s.innerHTML=STAR;const a=i/9*6.28+Math.random()*.5,d=50+Math.random()*40;
@@ -429,8 +432,9 @@ function setHint(on,fn){const h=$('hint');h.classList.toggle('hide',L.mode==='qf
 /* lesson engine */
 let L=null,tick=null;
 const CHAPTERS=["What is business activity?", "Business objectives", "Sole traders, partnerships, social enterprises and franchises", "Limited companies and multinationals", "Public corporations", "Appropriateness of different forms of ownership", "Classification of businesses", "Decisions on location", "Globalisation", "The importance and growth of multinational companies", "International trade and exchange rates", "Government objectives and policies", "External factors", "Measuring success in business", "Reasons for business failure", "The importance of good communication in business", "Barriers to communication in business", "Recruitment and selection", "Legal controls over employment", "Training", "The importance of motivation in the workplace", "Methods of motivation at work", "Organisation structure and employees", "Departmental functions", "Sources of finance", "Cash flow forecasting", "Costs", "Break-even analysis", "Statement of comprehensive income", "Statement of financial position", "Ratio analysis", "The use of financial documents", "Market research", "The importance of marketing", "Market segmentation", "Product", "Price", "Place", "Promotion", "Economies and diseconomies of scale", "Production and productivity", "Lean production", "Technology in production", "Factors of production", "Quality"];
-const topicName=t=>t[0]==='c'?t.slice(1)+' '+CHAPTERS[+t.slice(1)-1]:(t.includes('.')?t+' ':'')+TOPICS[t];
-const label=()=>{const c=C(),A=S.course==='A';const kind=A?'':' · '+({S:'Subject',G:'General',B:'All'}[c.kind])+' vocabulary';
+const CHAPS={I:CHAPTERS,E:["Economics as a social science", "The economic problem", "Production possibility frontiers", "Specialisation and the division of labour", "Types of economy", "Rational decision making", "Demand", "Price elasticity of demand", "Income and cross-elasticities", "Supply and price elasticity of supply", "Market equilibrium", "Functions of the price mechanism", "Indirect taxes and subsidies", "Sources of market failure", "Positive and negative externalities", "Non-provision of public goods", "Imperfect market", "Moral hazard, speculation and market bubbles", "Purpose and methods of government intervention", "Government failure", "Introduction to the measures of economic performance", "Economic growth and GDP/GNI", "Measuring inflation and unemployment", "Balance of payments", "Employment and unemployment (causes and effects)", "Inflation (causes and effects)", "Characteristics of aggregate demand", "Consumption", "Investment", "Government expenditure and net trade", "Aggregate supply", "Circular flow of income", "Equilibrium levels of real national output", "The multiplier", "Causes of economic growth and output gaps", "The benefits and costs of economic growth", "Macroeconomic objectives", "Possible conflicts between macroeconomic objectives", "Macroeconomic supply-side policies", "Macroeconomic demand-side policies"]};
+const topicName=t=>t[0]==='c'?t.slice(1)+' '+(CHAPS[S.course]||CHAPTERS)[+t.slice(1)-1]:(t.includes('.')?t+' ':'')+TOPICS[t];
+const label=()=>{const c=C(),A=S.course==='A';const kind=!CO().kinds?'':' · '+({S:'Subject',G:'General',B:'All'}[c.kind])+' vocabulary';
   if(!c.units.length)return (A?'All themes':'All units')+kind;
   const parts=[...c.units].sort((x,y)=>x-y).map(u=>{const ts=c.topics.filter(t=>topicUnit(t)===u);const un=A?(u===5?CO().units[4]:'Theme '+u):'Unit '+u;
     if(!ts.length)return un;return (A?ts.map(t=>t.includes('.')?t:TOPICS[t]).join(', '):'Ch. '+ts.map(t=>t.slice(1)).sort((x,y)=>x-y).join(', '))+(c.units.length>1||A?'':' ('+un+')')});
@@ -530,7 +534,7 @@ $('quit').onclick=goHome;
 /* word bank */
 function openWords(){$('wtitle').textContent=label().replace(' vocabulary','');$('q').value='';drawWords();show('words')}
 function drawWords(){const q=$('q').value.trim().toLowerCase();const ws=pool().filter(w=>!q||(w.t+' '+w.sk+' '+w.d).toLowerCase().includes(q)).sort((a,b)=>a.t.localeCompare(b.t));
-  $('wlist').innerHTML=ws.length?ws.map(w=>`<div class="wcard"><div class="h"><b>${esc(w.t)}</b><span class="sk">${esc(w.sk)}</span><span class="meta">${w.co==='I'?'Unit '+w.u+' · '+esc(w.c)+' · '+(w.k==='S'?'Subject':'General'):w.u===5?esc(w.c):'Theme '+w.u+' · '+esc(w.c)}${mastered(w)?' · mastered':''}</span></div><p>${esc(w.d)}</p><p class="ex">${esc(w.s.replace('___',capA(w)))}</p></div>`).join(''):'<p class="empty">No terms match that search.</p>'}
+  $('wlist').innerHTML=ws.length?ws.map(w=>`<div class="wcard"><div class="h"><b>${esc(w.t)}</b><span class="sk">${esc(w.sk)}</span><span class="meta">${w.co!=='A'?'Unit '+w.u+' · '+esc(w.c)+(w.co==='I'?' · '+(w.k==='S'?'Subject':'General'):''):w.u===5?esc(w.c):'Theme '+w.u+' · '+esc(w.c)}${mastered(w)?' · mastered':''}</span></div><p>${esc(w.d)}</p><p class="ex">${esc(w.s.replace('___',capA(w)))}</p></div>`).join(''):'<p class="empty">No terms match that search.</p>'}
 $('q').oninput=drawWords;$('wback').onclick=goHome;
 document.addEventListener('keydown',e=>{if($('lesson').classList.contains('hide'))return;const n=+e.key;if(n>=1&&n<=6){const o=$('stage').querySelectorAll('.opts .opt')[n-1];if(o)o.click()}else if(e.key==='Enter'){const b=$('cont')||$('chk');if(b&&!b.disabled){e.preventDefault();b.click()}}});
 /* ---------- online: school sign-in, sync, leagues, teacher panel ---------- */

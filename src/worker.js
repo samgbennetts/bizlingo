@@ -14,7 +14,7 @@ const MAX_ANSWERS_PER_REQUEST = 60;
 const DAILY_XP_CAP = 600;
 const DAILY_ANSWER_CAP = 2000;
 const MODES = new Set(['sk', 'def', 'sen', 'qf', 'nb', 'gm']); // gm = games (sort, order, calculate, word games…)
-const COURSES = new Set(['I', 'A']);
+const COURSES = new Set(['I', 'A', 'E']); // IGCSE Business, A level Business, AS Economics
 const TZ = 'Europe/Bratislava';
 
 export default {

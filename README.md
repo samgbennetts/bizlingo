@@ -1,6 +1,6 @@
 # Bizlingo
 
-Duolingo-style business vocabulary revision for Galileo School: IGCSE Business and A level Business, with Galileo as the mascot.
+Duolingo-style business vocabulary revision for Galileo School: IGCSE Business, International A level Business Studies and AS Level Economics (Pearson Edexcel International AS Student Book 1: 2 units, 40 chapters, 371 subject vocabulary terms), with Galileo as the mascot.
 
 It runs on Cloudflare as one Worker:
 
