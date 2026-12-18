@@ -11,7 +11,7 @@ const SESSION_DAYS = 30;
 const MAX_XP_PER_ANSWER = 3;
 const MAX_BONUS_PER_LESSON = 5;
 const MAX_ANSWERS_PER_REQUEST = 60;
-const DAILY_XP_CAP = 600;
+const DAILY_XP_CAP = 3000; // raised from 600 so keen students can keep earning
 const DAILY_ANSWER_CAP = 2000;
 const MODES = new Set(['sk', 'def', 'sen', 'qf', 'nb', 'gm']); // gm = games (sort, order, calculate, word games…)
 const COURSES = new Set(['I', 'A', 'E']); // IGCSE Business, A level Business, AS Economics

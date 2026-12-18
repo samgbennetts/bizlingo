@@ -91,9 +91,9 @@ ok(r.data.xp === 10, 'quick fire 1 xp each, client xp ignored');
 ok((await call('/api/answers', { method: 'POST', cookie: st1.cookie, body: { course: 'X', mode: 'def', answers: [] } })).status === 400, 'bad course');
 ok((await call('/api/answers', { method: 'POST', body: { course: 'I', mode: 'def', answers: [{ term: 1, ok: true }] } })).status === 401, 'needs sign-in');
 // daily cap
-for (let i = 0; i < 5; i++) await call('/api/answers', { method: 'POST', cookie: st2.cookie, body: { course: 'I', mode: 'sen', answers: Array.from({ length: 60 }, (_, k) => ({ term: k, ok: true })) } });
+for (let i = 0; i < 20; i++) await call('/api/answers', { method: 'POST', cookie: st2.cookie, body: { course: 'I', mode: 'sen', answers: Array.from({ length: 60 }, (_, k) => ({ term: k, ok: true })) } });
 const pr = (await j(await call('/api/progress', { cookie: st2.cookie }))).data;
-ok(pr.xp === 600, 'daily xp cap ' + pr.xp);
+ok(pr.xp === 3000, 'daily xp cap ' + pr.xp);
 ok(pr.mastery[5] >= 2, 'mastery tracked');
 const p1 = (await j(await call('/api/progress', { cookie: st1.cookie }))).data;
 ok(p1.mastery[3] === 0 && p1.mastery[1] === 1, 'wrong resets score');
